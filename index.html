@@ -1,0 +1,1068 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>RAG 설계 최적화</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&display=swap" />
+    <style>
+      :root {
+        --bg: #f6f5f1;
+        --surface: #ffffff;
+        --surface-2: #efeee8;
+        --ink: #191c1e;
+        --muted: #5b6167;
+        --faint: #8a9096;
+        --line: #e0ded4;
+        --accent: #0b6b57;
+        --accent-soft: #e3f0eb;
+        --accent-ink: #ffffff;
+        --amber: #8a5f0e;
+        --amber-bg: #faf1da;
+        --red: #a33327;
+        --red-bg: #f9e9e6;
+        --code-bg: #eceee9;
+        --shadow: 0 1px 2px rgba(25, 28, 30, .05), 0 4px 16px rgba(25, 28, 30, .05);
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101315;
+          --surface: #171b1e;
+          --surface-2: #1d2226;
+          --ink: #e9e7df;
+          --muted: #a3abb2;
+          --faint: #767f87;
+          --line: #2b3136;
+          --accent: #45bd9e;
+          --accent-soft: #173029;
+          --accent-ink: #0c1512;
+          --amber: #dfae4e;
+          --amber-bg: #2b2413;
+          --red: #e08a7d;
+          --red-bg: #2e1d19;
+          --code-bg: #20262a;
+          --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Pretendard Variable", Pretendard, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+        font-size: 16px;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+      .mono { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace; }
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      .wrap { max-width: 1060px; margin: 0 auto; padding: 0 20px; }
+
+      /* ---------- header ---------- */
+      header.top { padding: 44px 0 8px; }
+      .kicker {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+        color: var(--accent); font-weight: 700; margin: 0 0 10px;
+      }
+      h1 { font-size: clamp(30px, 5.4vw, 44px); line-height: 1.18; margin: 0 0 14px; letter-spacing: -0.02em; font-weight: 800; }
+      .lede { font-size: 17px; color: var(--muted); max-width: 46em; margin: 0 0 18px; }
+      .meta-row { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--faint); margin-bottom: 6px; }
+      .meta-row b { color: var(--muted); font-weight: 600; }
+
+      /* ---------- nav ---------- */
+      nav.toc {
+        position: sticky; top: 0; z-index: 40;
+        background: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--line);
+        margin-top: 18px;
+      }
+      nav.toc .wrap { display: flex; flex-wrap: wrap; gap: 2px 4px; padding-top: 8px; padding-bottom: 8px; }
+      nav.toc a {
+        color: var(--muted); font-size: 13.5px; font-weight: 600;
+        padding: 8px 10px; border-radius: 6px; min-height: 36px;
+        display: inline-flex; align-items: center;
+      }
+      nav.toc a:hover { color: var(--ink); background: var(--surface-2); text-decoration: none; }
+      nav.toc a .n { font-family: "JetBrains Mono", monospace; font-size: 11px; color: var(--accent); margin-right: 5px; }
+
+      /* ---------- sections ---------- */
+      section { padding: 46px 0 6px; scroll-margin-top: 70px; }
+      .sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 6px; }
+      .sec-num {
+        font-family: "JetBrains Mono", monospace; font-size: 13px; font-weight: 700;
+        color: var(--accent); border: 1.5px solid var(--accent); border-radius: 6px;
+        padding: 2px 8px; white-space: nowrap;
+      }
+      h2 { font-size: clamp(22px, 3.6vw, 29px); margin: 0; letter-spacing: -0.015em; font-weight: 800; }
+      h3 { font-size: 18px; margin: 30px 0 8px; font-weight: 750; letter-spacing: -0.01em; }
+      h4 { font-size: 15.5px; margin: 20px 0 6px; font-weight: 700; }
+      p { margin: 8px 0; }
+      .sec-intro { color: var(--muted); max-width: 48em; margin: 4px 0 14px; }
+      ul, ol { margin: 8px 0; padding-left: 22px; }
+      li { margin: 4px 0; }
+      li::marker { color: var(--accent); }
+      strong { font-weight: 700; }
+      code {
+        font-family: "JetBrains Mono", ui-monospace, monospace; font-size: .86em;
+        background: var(--code-bg); padding: 1px 5px; border-radius: 4px;
+        overflow-wrap: anywhere;
+      }
+      pre {
+        background: var(--code-bg); border-radius: 8px; padding: 14px 16px;
+        overflow-x: auto; font-size: 13px; line-height: 1.6;
+      }
+      pre code { background: none; padding: 0; }
+
+      /* ---------- tags / callouts ---------- */
+      .tag {
+        display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+        padding: 1px 7px; border-radius: 99px; vertical-align: 1px; white-space: nowrap;
+      }
+      .tag-v { background: var(--accent-soft); color: var(--accent); }
+      .tag-p { background: var(--amber-bg); color: var(--amber); }
+      .tag-x { background: var(--surface-2); color: var(--muted); }
+      .callout {
+        border: 1px solid var(--line); border-left: 4px solid var(--accent);
+        background: var(--surface); border-radius: 8px; padding: 14px 18px; margin: 16px 0;
+      }
+      .callout.warn { border-left-color: var(--amber); }
+      .callout.bad { border-left-color: var(--red); }
+      .callout p:first-child { margin-top: 0; }
+      .callout p:last-child { margin-bottom: 0; }
+      .callout .ct { font-weight: 750; font-size: 14px; margin-bottom: 2px; }
+
+      /* ---------- funnel ---------- */
+      .funnel { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0; margin: 18px 0 6px; }
+      .fstep {
+        flex: 1 1 118px; background: var(--surface); border: 1px solid var(--line);
+        border-radius: 8px; padding: 10px 12px; box-shadow: var(--shadow);
+      }
+      .fstep .fs-n { font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--accent); font-weight: 700; letter-spacing: .08em; }
+      .fstep .fs-t { font-weight: 750; font-size: 14.5px; line-height: 1.35; margin: 2px 0; }
+      .fstep .fs-d { font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+      .farrow { align-self: center; color: var(--faint); font-size: 15px; padding: 0 3px; flex: 0 0 auto; }
+      @media (max-width: 700px) {
+        .funnel { flex-direction: column; }
+        .farrow { transform: rotate(90deg); padding: 2px 0; align-self: center; }
+        .fstep { flex: none; }
+      }
+
+      /* ---------- upgrade list ---------- */
+      .upgrades { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 14px 0; }
+      @media (max-width: 700px) { .upgrades { grid-template-columns: 1fr; } }
+      .upg { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+      .upg .u-t { font-weight: 750; font-size: 15px; }
+      .upg .u-w { font-size: 13.5px; color: var(--muted); margin-top: 3px; }
+      .upg .u-w b { color: var(--accent); font-weight: 700; }
+
+      /* ---------- tables ---------- */
+      .tbl-wrap { overflow-x: auto; margin: 14px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+      table { border-collapse: collapse; width: 100%; font-size: 14px; }
+      th, td { text-align: left; vertical-align: top; padding: 10px 13px; border-bottom: 1px solid var(--line); }
+      thead th {
+        font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+        background: var(--surface-2); border-bottom: 1.5px solid var(--line); white-space: nowrap;
+      }
+      tbody tr:last-child td { border-bottom: none; }
+      td .sub { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+      td.name { font-weight: 700; white-space: nowrap; }
+      @media (max-width: 760px) {
+        .tbl-wrap { border: none; background: none; overflow: visible; }
+        table.cardize, table.cardize tbody, table.cardize tr, table.cardize td { display: block; width: 100%; }
+        table.cardize thead { display: none; }
+        table.cardize tr {
+          background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+          margin-bottom: 10px; padding: 6px 4px; box-shadow: var(--shadow);
+        }
+        table.cardize td { border-bottom: none; padding: 6px 13px; }
+        table.cardize td::before {
+          content: attr(data-label); display: block;
+          font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+          color: var(--faint); margin-bottom: 1px;
+        }
+        table.cardize td.name { font-size: 16px; padding-top: 10px; }
+        table.cardize td.name::before { display: none; }
+      }
+
+      /* cost ladder */
+      .ladder { margin: 16px 0; }
+      .lrow { display: flex; align-items: center; gap: 10px; margin: 5px 0; }
+      .lrow .lt { flex: 0 0 168px; font-size: 13.5px; font-weight: 650; text-align: right; }
+      .lrow .lb { height: 16px; border-radius: 3px; background: var(--accent); opacity: .28; }
+      .lrow:nth-child(2) .lb { opacity: .42; } .lrow:nth-child(3) .lb { opacity: .52; }
+      .lrow:nth-child(4) .lb { opacity: .62; } .lrow:nth-child(5) .lb { opacity: .74; }
+      .lrow:nth-child(6) .lb { opacity: .87; } .lrow:nth-child(7) .lb { opacity: 1; }
+      .lrow .ln { font-size: 12px; color: var(--muted); }
+      @media (max-width: 560px) { .lrow .lt { flex-basis: 118px; font-size: 12.5px; } .lrow .ln { display: none; } }
+
+      /* ---------- interactive panels ---------- */
+      .picker { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; }
+      .picker button {
+        font: inherit; font-size: 14px; font-weight: 650; cursor: pointer;
+        min-height: 42px; padding: 8px 15px; border-radius: 8px;
+        border: 1.5px solid var(--line); background: var(--surface); color: var(--ink);
+      }
+      .picker button:hover { border-color: var(--accent); }
+      .picker button[aria-pressed="true"] {
+        background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+      }
+      .panel {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+        padding: 18px 20px; box-shadow: var(--shadow); margin-bottom: 10px;
+      }
+      .panel h3 { margin-top: 0; }
+      .kv { display: grid; grid-template-columns: 118px 1fr; gap: 4px 14px; margin: 10px 0; font-size: 14.5px; }
+      .kv dt { font-weight: 700; color: var(--accent); font-size: 13px; padding-top: 2px; }
+      .kv dd { margin: 0; }
+      @media (max-width: 560px) { .kv { grid-template-columns: 1fr; gap: 0; } .kv dd { margin-bottom: 8px; } }
+      .path { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0; }
+      .path .pstep {
+        background: var(--accent-soft); color: var(--ink); border-radius: 6px;
+        padding: 5px 10px; font-size: 13.5px; font-weight: 650;
+      }
+      .path .parr { color: var(--faint); font-size: 13px; }
+      .avoid { color: var(--red); font-size: 14px; }
+      .avoid b { font-weight: 750; }
+
+      /* ---------- checklist ---------- */
+      ul.check { list-style: none; padding-left: 0; }
+      ul.check li {
+        position: relative; padding: 9px 12px 9px 40px; margin: 7px 0;
+        background: var(--surface); border: 1px solid var(--line); border-radius: 8px; font-size: 14.5px;
+      }
+      ul.check li::before {
+        content: ""; position: absolute; left: 13px; top: 13px;
+        width: 15px; height: 15px; border: 2px solid var(--accent); border-radius: 4px;
+      }
+      ul.check li b { font-weight: 720; }
+
+      /* ---------- phases ---------- */
+      .phases { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 14px 0; }
+      @media (max-width: 760px) { .phases { grid-template-columns: 1fr; } }
+      .phase { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+      .phase .ph-n { font-family: "JetBrains Mono", monospace; font-size: 11.5px; font-weight: 700; color: var(--accent); letter-spacing: .1em; }
+      .phase .ph-t { font-weight: 780; font-size: 16.5px; margin: 3px 0 6px; }
+      .phase p, .phase li { font-size: 14px; }
+      .phase ul { padding-left: 18px; }
+
+      /* ---------- failure points ---------- */
+      .fps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+      @media (max-width: 700px) { .fps { grid-template-columns: 1fr; } }
+      .fp { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 15px; }
+      .fp .fp-n { font-family: "JetBrains Mono", monospace; font-size: 11px; font-weight: 700; color: var(--red); }
+      .fp .fp-t { font-weight: 720; font-size: 15px; }
+      .fp .fp-d { font-size: 13.5px; color: var(--muted); }
+
+      .src-list { font-size: 13.5px; color: var(--muted); }
+      .src-list li { margin: 5px 0; word-break: break-all; }
+      footer { border-top: 1px solid var(--line); margin-top: 50px; padding: 22px 0 40px; color: var(--faint); font-size: 13px; }
+      .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12.5px; color: var(--muted); margin: 10px 0 0; }
+    
+      /* ---------- language toggle ---------- */
+      .lang-bar { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+      .lang-toggle {
+        display: inline-flex; border: 1.5px solid var(--line); border-radius: 8px;
+        overflow: hidden; background: var(--surface);
+      }
+      .lang-toggle button {
+        font: inherit; font-size: 13.5px; font-weight: 700; cursor: pointer;
+        min-height: 38px; padding: 7px 16px; border: none; background: transparent; color: var(--muted);
+      }
+      .lang-toggle button + button { border-left: 1.5px solid var(--line); }
+      .lang-toggle button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+                <div class="lang-bar">
+          <div class="lang-toggle" role="group" aria-label="Language">
+            <button type="button" id="lang-btn-ko" aria-pressed="true">한국어</button>
+            <button type="button" id="lang-btn-en" aria-pressed="false">English</button>
+          </div>
+        </div>
+        <p class="kicker">RAG Design System · 설계 기준 문서</p>
+        <h1>RAG 설계 최적화</h1>
+        <p class="lede">
+          "최고의 RAG"는 하나가 아니다. 2026년 말 기준 프로덕션의 중심은 <strong>Advanced RAG</strong>이고,
+          나머지는 코퍼스와 질의 유형에 따라 조건부로 얹는 업그레이드다. 이 문서는 방식 분류부터 수집·검색·생성
+          최적화, 평가, 도메인별 맞춤 설계, 온프레미스 스택, 의사결정 프레임워크까지를 하나의 체계로 정리한 설계 기준이다.
+        </p>
+        <div class="meta-row">
+          <span><b>리서치 기준일</b> 2026-12-02</span>
+          <span><b>출발점</b> 선택적 파싱 아이디어 — <a href="https://lnkd.in/p/gRHfEqKW" target="_blank" rel="noopener">LinkedIn 글 (사용자 공유)</a></span>
+          <span><b>대상 스택</b> Qdrant · BGE-M3 · Qwen3-32B · vLLM · TEI · Kubernetes</span>
+        </div>
+        <div class="legend">
+          <span><span class="tag tag-v">원문 확인</span> 2026-12-02 직접 읽고 확인</span>
+          <span><span class="tag tag-p">실무자 주장</span> 블로그·현장 보고 수준, 벤치마크 아님</span>
+          <span><span class="tag tag-x">2차 출처</span> 검색 인덱스/요약으로 확인</span>
+        </div>
+      </div>
+    </header>
+
+    <nav class="toc" aria-label="목차">
+      <div class="wrap">
+        <a href="#core"><span class="n">01</span>핵심 결론</a>
+        <a href="#taxonomy"><span class="n">02</span>방식 분류</a>
+        <a href="#ingestion"><span class="n">03</span>수집 최적화</a>
+        <a href="#retrieval"><span class="n">04</span>검색 최적화</a>
+        <a href="#generation"><span class="n">05</span>생성 최적화</a>
+        <a href="#evaluation"><span class="n">06</span>평가</a>
+        <a href="#domains"><span class="n">07</span>도메인별 설계</a>
+        <a href="#onprem"><span class="n">08</span>온프레미스 스택</a>
+        <a href="#decision"><span class="n">09</span>의사결정</a>
+        <a href="#open"><span class="n">10</span>미검증·열린 질문</a>
+        <a href="#sources"><span class="n">11</span>출처</a>
+      </div>
+    </nav>
+
+    <main class="wrap">
+
+      <!-- ================= 01 CORE ================= -->
+      <section id="core">
+        <div class="sec-head"><span class="sec-num">01</span><h2>핵심 결론 — 기본값은 Advanced RAG</h2></div>
+        <p class="sec-intro">
+          프로덕션 기본 파이프라인은 아래 깔때기(funnel)다. 레이아웃 인식 파싱 → 구조 인식 청킹(시작점 256–512 토큰)
+          → 하이브리드 검색 + RRF 융합 → 크로스인코더 리랭킹 → 토큰 예산 안에서 인용을 강제하는 프롬프트 →
+          근거가 부족하면 거부. 전 과정은 도메인 골든셋(RAGAS + Recall@k)으로 조정하고 회귀 테스트한다.
+        </p>
+        <div class="funnel" role="img" aria-label="기본 RAG 파이프라인: 질의, 메타데이터·ACL 필터, 하이브리드 검색, RRF 융합, 리랭킹, 토큰 예산 컨텍스트, 인용 필수 생성 순">
+          <div class="fstep"><div class="fs-n">STEP 1</div><div class="fs-t">질의</div><div class="fs-d">사용자 질문 + 인증된 신원</div></div>
+          <div class="farrow">→</div>
+          <div class="fstep"><div class="fs-n">STEP 2 · 먼저</div><div class="fs-t">메타데이터 / ACL 필터</div><div class="fs-d">순위 매기기 전에 테넌트·권한·버전으로 거른다</div></div>
+          <div class="farrow">→</div>
+          <div class="fstep"><div class="fs-n">STEP 3</div><div class="fs-t">하이브리드 검색</div><div class="fs-d">dense + sparse/BM25, 각 ~100개 prefetch</div></div>
+          <div class="farrow">→</div>
+          <div class="fstep"><div class="fs-n">STEP 4</div><div class="fs-t">RRF 융합</div><div class="fs-d">점수가 아닌 순위로 융합</div></div>
+          <div class="farrow">→</div>
+          <div class="fstep"><div class="fs-n">STEP 5</div><div class="fs-t">크로스인코더 리랭킹</div><div class="fs-d">상위 50–100 → 5–20개로 압축</div></div>
+          <div class="farrow">→</div>
+          <div class="fstep"><div class="fs-n">STEP 6</div><div class="fs-t">토큰 예산 컨텍스트</div><div class="fs-d">질의 유형별 상한을 코드로 강제</div></div>
+          <div class="farrow">→</div>
+          <div class="fstep"><div class="fs-n">STEP 7</div><div class="fs-t">인용 필수 생성</div><div class="fs-d">근거 없으면 거부, 모든 주장에 출처</div></div>
+        </div>
+
+        <h3>조건부 업그레이드 — 기본값이 아니라, 실패 유형이 부를 때만</h3>
+        <div class="upgrades">
+          <div class="upg"><div class="u-t">Contextual Retrieval / Late Chunking</div><div class="u-w"><b>언제</b> 청크가 문서 정체성을 잃을 때 — 대명사, "그 회사", 섹션 한정 사실. Anthropic 자체 테스트에서 검색 실패율 감소가 Contextual BM25까지 49%, 리랭킹 추가 시 67% <span class="tag tag-v">원문 확인</span></div></div>
+          <div class="upg"><div class="u-t">Multi-query / HyDE</div><div class="u-w"><b>언제</b> 짧고 모호하거나 어휘가 어긋나는 질의만. 주제 이탈(topic drift)을 게이트로 막아야 한다</div></div>
+          <div class="upg"><div class="u-t">Agentic / Corrective 루프 (CRAG·Self-RAG식)</div><div class="u-w"><b>언제</b> 다중 홉·모호·저재현 워크로드만. 실무자 보고로 토큰/지연 2–4배 <span class="tag tag-p">실무자 주장</span> — 반복 상한 필수</div></div>
+          <div class="upg"><div class="u-t">GraphRAG / RAPTOR</div><div class="u-w"><b>언제</b> 코퍼스 전체에 대한 전역·종합 질의, 긴 문서만. 인덱스 구축이 비싸고 지점 조회(point lookup)에는 약하다</div></div>
+        </div>
+        <div class="callout">
+          <p class="ct">설계의 주 변수는 모델 크기가 아니라 도메인이다</p>
+          <p>청킹, 메타데이터/ACL 필터링, 인용 단위(granularity), 거부 정책이 도메인마다 달라진다. 검색기·생성기 스택은 대체로 그대로 유지할 수 있다. 또 하나의 원칙 — <strong>코퍼스가 천천히 변하면 인덱스 시점에 비용을 지불하고</strong>(맥락화, late chunking, RAPTOR 요약), 질의 시점 비용은 질의가 어려울 때만 쓴다.</p>
+        </div>
+      </section>
+
+      <!-- ================= 02 TAXONOMY ================= -->
+      <section id="taxonomy">
+        <div class="sec-head"><span class="sec-num">02</span><h2>RAG 방식 분류</h2></div>
+        <p class="sec-intro">12가지 접근법의 핵심 아이디어, 이기는 조건, 지는 조건·비용. CRAG·Self-RAG·Agentic RAG는 별개 패러다임이 아니라 Modular RAG의 모듈로 조립되는 패턴이다.</p>
+        <div class="tbl-wrap">
+          <table class="cardize">
+            <thead><tr><th>방식</th><th>핵심 아이디어</th><th>이길 때</th><th>질 때 / 비용</th></tr></thead>
+            <tbody>
+              <tr>
+                <td class="name">Naive RAG<span class="sub">Lewis et al. 2020</span></td>
+                <td data-label="핵심 아이디어">청킹 → 임베딩 → ANN top-k → 프롬프트에 넣고 생성. 단발, 피드백 없음</td>
+                <td data-label="이길 때">프로토타입, 작고 깨끗한 단일 출처 코퍼스, 단순 사실 조회. 가장 싸고 빠르고 디버깅 쉬움</td>
+                <td data-label="질 때 / 비용">패러프레이즈·어휘 불일치, 무관한 청크 유입, 검색 실패를 감지 못함. 베이스라인으로만 (Gao et al. 서베이)</td>
+              </tr>
+              <tr>
+                <td class="name">Advanced RAG<span class="sub">Gao et al. 2023/24</span></td>
+                <td data-label="핵심 아이디어">같은 선형 구조에 검색 전(청킹·메타데이터·질의 재작성·라우팅·하이브리드)과 검색 후(리랭킹·필터·압축) 최적화</td>
+                <td data-label="이길 때"><strong>프로덕션 기본값.</strong> 출처 1–3개, 대부분의 기업 KB. 복잡도 대비 정확도 최적</td>
+                <td data-label="질 때 / 비용">단계마다 자체 평가 신호가 없으면 조용히 성능이 무너진다. 조정·지연 비용 증가</td>
+              </tr>
+              <tr>
+                <td class="name">Modular RAG<span class="sub">arXiv:2407.21059</span></td>
+                <td data-label="핵심 아이디어">파이프라인을 교체 가능한 모듈(search·memory·routing·fusion·predict)로 분해. 분기·루프·병렬 가능. LangChain/LlamaIndex/LangGraph가 운반체</td>
+                <td data-label="이길 때">실험이 많은 팀, 질의 유형별로 경로가 다른 혼합 워크로드, 모듈 단위 A/B 테스트</td>
+                <td data-label="질 때 / 비용">오케스트레이션 복잡도, 추적·디버깅 난이도, 가변 지연</td>
+              </tr>
+              <tr>
+                <td class="name">Agentic RAG</td>
+                <td data-label="핵심 아이디어">LLM 에이전트가 검색 여부·시점을 결정하고 문서를 채점, 질의를 재작성해 재검색, 답변까지 채점 (LangGraph StateGraph)</td>
+                <td data-label="이길 때">다중 홉, 모호, 어휘 불일치, 첫 검색이 빗나가는 질의 — 실무 분석상 단발 RAG가 실패하는 약 30% <span class="tag tag-p">실무자 주장</span></td>
+                <td data-label="질 때 / 비용">단발 대비 토큰/지연 2–4배 <span class="tag tag-p">실무자 주장</span>, 반복 상한(보통 최대 3회) 없으면 폭주. 쉬운 질의는 라우터로 싼 경로에</td>
+              </tr>
+              <tr>
+                <td class="name">GraphRAG<span class="sub">Microsoft, arXiv:2404.16130</span></td>
+                <td data-label="핵심 아이디어">LLM이 엔티티 지식그래프를 구축 → 커뮤니티로 분할 → 커뮤니티 요약을 상향식으로 사전 생성 → 질의는 요약들에 대한 map-reduce</td>
+                <td data-label="이길 때">코퍼스 전체에 대한 전역·센스메이킹 질의("주요 테마는?", "X와 Y의 관계는?"). 이미 그래프인 코퍼스(MITRE ATT&amp;CK). 논문은 ~100만 토큰 데이터셋에서 LLM-as-judge 기준 포괄성·다양성 우위 보고</td>
+                <td data-label="질 때 / 비용">인덱스 구축 고비용, 빠르게 변하는 코퍼스에서 그래프 노후화, 지점 조회에 약함. 엔티티 추출 오류가 전파됨. <strong>종합용으로는 실험~확립, 기본값은 아님</strong></td>
+              </tr>
+              <tr>
+                <td class="name">Contextual Retrieval<span class="sub">Anthropic, 2024-09-19</span></td>
+                <td data-label="핵심 아이디어">청킹 후 LLM이 문서 전체를 보고 청크별 맥락 50–100 토큰을 작성, 임베딩과 BM25 인덱스 양쪽에 앞에 붙임</td>
+                <td data-label="이길 때">청크만으로는 의미가 없는 코퍼스 — SEC 공시, 계약서, 보고서("매출 3% 성장")</td>
+                <td data-label="질 때 / 비용">청크당 1회성 인덱스 비용 (Anthropic: Claude 3 Haiku + 프롬프트 캐싱 기준 문서 100만 토큰당 $1.02 — 2024년 9월 가격, 자릿수 감각으로만) <span class="tag tag-v">원문 확인</span>. 문서 변경 시 재실행</td>
+              </tr>
+              <tr>
+                <td class="name">Corrective RAG (CRAG)<span class="sub">arXiv:2401.15884</span></td>
+                <td data-label="핵심 아이디어">경량 검색 평가자가 문서를 채점 → Correct(분해-재구성으로 정제) / Ambiguous(정제 + 외부 검색) / Incorrect(폐기, 질의 재작성 후 웹 검색)</td>
+                <td data-label="이길 때">불완전·노후·정적 코퍼스, 검색이 자주 실패하는 오픈도메인 QA, 웹 폴백이 허용되는 환경</td>
+                <td data-label="질 때 / 비용">평가자 임계값 보정이 관건(논문의 ~0.7은 예시). 온프레미스·망분리 환경에서는 웹 검색 불가 — 두 번째 코퍼스나 사람 에스컬레이션으로 대체. <strong>아이디어는 확립, 온프레미스 실증은 얇음</strong></td>
+              </tr>
+              <tr>
+                <td class="name">Self-RAG<span class="sub">Asai et al. 2023</span></td>
+                <td data-label="핵심 아이디어">모델이 반성 토큰을 생성에 끼워 넣도록 학습 — Retrieve{yes,no}, IsRel, IsSup, IsUse. 비평 모델은 GPT-4 주석으로 학습</td>
+                <td data-label="이길 때">최고 정확도의 적응형 검색 — 잡담·일반지식은 검색 생략, 근거 없는 주장 자체 필터링</td>
+                <td data-label="질 때 / 비용">특수 토큰 학습이 필요해 Qwen3-32B에 기성품이 없음. 실무에서는 <strong>프롬프트 근사</strong>로 구현 — 구조화된 needs_retrieval + 주장별 근거 라벨 + 코드 검증(인용 ID가 검색 집합에 존재해야 함)</td>
+              </tr>
+              <tr>
+                <td class="name">Adaptive RAG<span class="sub">Jeong et al. 2024</span></td>
+                <td data-label="핵심 아이디어">소형 분류기가 질의 복잡도를 추정 → 무검색 / 단단계 / 다단계 검색으로 라우팅</td>
+                <td data-label="이길 때">쉬운 질의 다수 + 어려운 질의 소수의 혼합 워크로드, 비용·지연 통제</td>
+                <td data-label="질 때 / 비용">라우터 오류는 조용한 실패 — 어려운 질의가 "무검색"으로 가면 환각. 자체 평가셋과 낮은 신뢰도 시 에스컬레이션 필요</td>
+              </tr>
+              <tr>
+                <td class="name">RAPTOR<span class="sub">arXiv:2401.18059, ICLR 2024</span></td>
+                <td data-label="핵심 아이디어">임베딩 → 클러스터링 → LLM 요약을 재귀적으로 반복해 트리 구축. 여러 추상화 수준에서 검색</td>
+                <td data-label="이길 때">긴 문서, 다단계 추론, 주제·종합 QA. 논문: QuALITY에서 GPT-4 기준 기존 최고 대비 +20%p 절대 정확도 <span class="tag tag-v">원문 확인(초록)</span></td>
+                <td data-label="질 때 / 비용">인덱스 비용 O(n log n) + 클러스터마다 LLM 요약. 요약이 사실 조회에 필요한 정확한 숫자·이름을 잃을 수 있음. 짧은 문서에는 과함</td>
+              </tr>
+              <tr>
+                <td class="name">HyDE<span class="sub">arXiv:2212.10496, ACL 2023</span></td>
+                <td data-label="핵심 아이디어">LLM이 가상의 답변 문서를 생성하고, 질의가 아니라 <em>그것</em>을 임베딩해 실제 문서를 검색. 학습·라벨 불필요</td>
+                <td data-label="이길 때">제로샷·라벨 없음, 짧은 질의 vs 긴 선언형 구절(질의-문서 비대칭), 신규 도메인. 논문: 비지도 Contriever를 상회, 파인튜닝 검색기와 대등</td>
+                <td data-label="질 때 / 비용">질의마다 LLM 호출 추가. 가상이 환각된 프레이밍으로 검색을 끌고 갈 수 있음 — <strong>근거가 아닌 검색 프로브로만</strong> 사용. 정확한 식별자 질의에는 약함(BM25 사용)</td>
+              </tr>
+              <tr>
+                <td class="name">Multi-query / RAG-Fusion<span class="sub">Raudaschl 2023</span></td>
+                <td data-label="핵심 아이디어">LLM이 질의 패러프레이즈 3–5개를 만들어 병렬 검색, RRF(k=60)로 융합. 변형: 재작성, step-back(추상화), 분해(하위 질문)</td>
+                <td data-label="이길 때">모호한 질의, 동의어 간극, 다면적 질문. 재현율 +10–20%는 2차 출처의 실무 수치 <span class="tag tag-p">실무자 주장</span></td>
+                <td data-label="질 때 / 비용">주제 이탈 — 변형이 인접하지만 무관한 문서를 끌어오고 RRF가 합의 이탈을 증폭. 완화: 변형 임베딩과 원 질의 코사인 &lt;~0.7이면 제외 <span class="tag tag-p">실무자 규칙</span>. 분해는 종속 호출 체인이라 가장 느림</td>
+              </tr>
+              <tr>
+                <td class="name">ColBERT / Late Interaction<span class="sub">ColBERTv2, NAACL 2022</span></td>
+                <td data-label="핵심 아이디어">질의·문서 토큰마다 임베딩 1개, 관련도 = 질의 토큰별 최대 유사도(MaxSim)의 합</td>
+                <td data-label="이길 때">세밀한 토큰 매칭 — 긴 구절 속 정확한 용어, 코드 식별자, 단일 벡터가 디테일을 씻어내는 긴 문서. ColBERTv2는 잔차 압축으로 용량 6–10배 절감</td>
+                <td data-label="질 때 / 비용">문서당 다수 벡터의 저장·연산 비용. 거대한 코퍼스의 1단계 검색기가 아니라 <strong>dense 후보 ~100개에 대한 재채점 단계</strong>로 쓰는 것이 정위치 (Qdrant 네이티브 지원, BGE-M3도 같은 패스로 멀티벡터 출력)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>비용·지연 순서 (정성적, 확립된 순서)</h3>
+        <div class="ladder" role="img" aria-label="비용 순서: Naive, Advanced, Contextual Retrieval, Multi-query/HyDE, CRAG/Adaptive, Agentic, GraphRAG/RAPTOR 순으로 비싸짐">
+          <div class="lrow"><span class="lt">Naive</span><span class="lb" style="width:8%"></span><span class="ln">임베딩 1 + ANN 1 + LLM 1</span></div>
+          <div class="lrow"><span class="lt">Advanced</span><span class="lb" style="width:20%"></span><span class="ln">+ 리랭킹 (top 50–100 크로스인코더, GPU ~100–300ms)</span></div>
+          <div class="lrow"><span class="lt">Contextual Retrieval</span><span class="lb" style="width:30%"></span><span class="ln">질의 비용 동일, 인덱스 1회 비용</span></div>
+          <div class="lrow"><span class="lt">Multi-query / HyDE</span><span class="lb" style="width:44%"></span><span class="ln">+ LLM 호출 1 + 검색 N회</span></div>
+          <div class="lrow"><span class="lt">CRAG / Adaptive</span><span class="lb" style="width:56%"></span><span class="ln">+ 채점·라우터 호출</span></div>
+          <div class="lrow"><span class="lt">Agentic</span><span class="lb" style="width:74%"></span><span class="ln">LLM 호출 다수, 상한 있는 루프, 2–4배</span></div>
+          <div class="lrow"><span class="lt">GraphRAG / RAPTOR</span><span class="lb" style="width:92%"></span><span class="ln">인덱스 구축이 무거움, 전역 질의는 다수 요약에 대한 map-reduce</span></div>
+        </div>
+      </section>
+
+      <!-- ================= 03 INGESTION ================= -->
+      <section id="ingestion">
+        <div class="sec-head"><span class="sec-num">03</span><h2>수집 최적화 — 파싱 전에 거르고, 필요한 것만 깊게</h2></div>
+        <p class="sec-intro">파싱은 수집 단계에서 가장 비싸고 오류가 많은 단계다. 분류와 필터를 파싱 <em>앞에</em> 두고, 질의가 실제로 필요로 하는 페이지만 깊게 파싱한다. 이 페이지의 출발점이 된 링크드인 글의 선택적 파싱 아이디어가 바로 이 원칙이다.</p>
+
+        <h3>선택적 / 지연 파싱 (Selective · Lazy Parsing)</h3>
+        <ul>
+          <li><strong>LandingAI ADE Classify</strong> <span class="tag tag-x">2차 출처</span> — 문서를 파싱하기 <em>전에</em> 페이지마다 유형 라벨을 붙여 라우팅한다. 원본 파일 그대로, Parse 없이 페이지별 <code>class</code>·<code>reason</code>·<code>suggested_class</code>를 반환. 용도: 파싱 전 페이지 필터("Classify는 문서가 파싱되기 전에 필터 역할을 해 시간과 크레딧을 절약"), 금융 배치(은행 명세서 vs 공과금 고지서 vs 신분증), 법률(표지/약관/서명), 의료(접수/병리/약물 목록) 라우팅과 페이지 유형별 추출 스키마 선택. 마케팅 페이지 기준 Preview 상태 — <strong>벤더 기능이지 공개 표준이 아니다.</strong> 온프레미스 등가물은 소형 비전/분류 모델 또는 Docling 레이아웃 라벨.</li>
+          <li><strong>지연 추출 패턴</strong> (제품이 아닌 설계 권고) — ① 저렴한 패스: 모든 페이지에 텍스트 레이어 추출 또는 레이아웃 분류. ② 비싼 패스: VLM/LLM 추출, 표 재구성, OCR은 검색 가능하거나 답변을 담을 수 있는 클래스의 페이지에만, 또는 그 페이지를 처음 조회하는 질의 시점에(질의 주도 지연 파싱, 결과는 캐시·인덱싱). Contextual Retrieval과 같은 경제학 — 한 번만, 검색이 바뀌는 곳에만 지불.</li>
+          <li><strong>무조건 저장할 것:</strong> 문서 ID, 페이지 번호, 바운딩 박스/라인 박스(그라운딩), 출처 경로, 버전/효력 발생일, 테넌트/ACL, 문서 유형, 언어. 페이지+박스 출처가 없으면 §05의 인용은 검증 불가능하다.</li>
+        </ul>
+
+        <h3>레이아웃 파싱 — 파서는 브랜드가 아니라 문서 유형으로 고른다</h3>
+        <p>PDF는 의미 마크업이 아니라 그리기 명령이다. 순진한 텍스트 추출은 표, 읽기 순서(다단), 머리글/각주, 그림을 깨뜨리고, 그 파손이 그대로 검색 실패(FP1·FP4)가 된다.</p>
+        <ul>
+          <li><strong>Docling</strong> (IBM Research, MIT) — 레이아웃 모델이 제목/문단/표/그림/수식/코드를 바운딩 박스와 함께 분류, TableFormer가 병합 셀 포함 표 구조 재구성, 읽기 순서 추론, <code>DoclingDocument</code>(JSON/Markdown/HTML/DocTags), 구조 인식 <code>HybridChunker</code>, 완전 로컬 실행. <strong>온프레미스 기본 파서 후보.</strong> 2025–26에는 SmolDocling·Granite-Docling-258M 같은 페이지 단위 VLM 경로도 있다 <span class="tag tag-x">2차 출처</span></li>
+          <li><strong>대안</strong> (2026년 8월 비교 기준 <span class="tag tag-x">2차 출처</span>) — 표 정밀도는 Docling 우세(해당 비교에서 TEDS 96.8% 주장 — 독립 벤치마크 아님), MinerU는 과학 문헌·GPU 속도, Marker는 깨끗한 Markdown+LaTeX, Unstructured는 포맷 폭(PDF·Office·이메일 MSG/EML·HTML 60종+). 자체 호스팅이 상용 API보다 98–99% 저렴하다는 주장은 벤더 인접 주장 — 자기 물량으로 검증할 것.</li>
+          <li><strong>규칙:</strong> 파서는 버전 관리한다. 파서 버전을 바꾸면 청크·임베딩·평가 점수가 전부 바뀐다.</li>
+        </ul>
+
+        <h3>청킹 전략 — 각각이 중요해지는 조건</h3>
+        <div class="tbl-wrap">
+          <table class="cardize">
+            <thead><tr><th>전략</th><th>방식</th><th>이길 때</th><th>질 때</th></tr></thead>
+            <tbody>
+              <tr><td class="name">고정 크기 (+오버랩)</td><td data-label="방식">N 토큰/문자마다 절단, 오버랩 10–20%</td><td data-label="이길 때">균일한 산문의 베이스라인. 의외로 이기기 어렵다 — 여기서 시작</td><td data-label="질 때">문장·절·표를 단위 중간에서 절단, 구조 문서에서 예산 낭비</td></tr>
+              <tr><td class="name">재귀 / 구조 인식</td><td data-label="방식">구분자 계층(문단→문장→단어). LangChain <code>RecursiveCharacterTextSplitter</code>, 마크다운/HTML/코드 변형</td><td data-label="이길 때"><strong>대부분의 산문·마크다운·코드·HTML 기본값.</strong> 가장 싼 "공짜 점심"</td><td data-label="질 때">구분자 없는 비구조 산문에서는 추가 이득 없음</td></tr>
+              <tr><td class="name">구조 / 계층형</td><td data-label="방식">제목·섹션·표·목록으로 절단. 부모=메타데이터, 잎=청크. sentence-window / parent-document(작게 검색, 부모 반환)</td><td data-label="이길 때">법률·의료·가이드라인·스펙·매뉴얼 — 인용 단위가 토큰 창이 아니라 조항·기준·권고인 경우</td><td data-label="질 때">실제 파서가 필요(§레이아웃 파싱). 계층이 시끄러우면 과분절</td></tr>
+              <tr><td class="name">의미 (Semantic)</td><td data-label="방식">문장마다 임베딩, 인접 문장 유사도가 임계값 아래로 떨어지는 곳에서 절단</td><td data-label="이길 때">주제 전환이 뚜렷한 긴 산문(서사)</td><td data-label="질 때">증거 혼합. 2차 종합 기준 NAACL 2025 Vectara 연구(25개 구성 × 48개 임베더)에서 청킹 구성이 임베더 선택에 필적했고, 한 2026 벤치마크 요약은 의미 청킹 재현율 91.9% vs 재귀 85–89%이나 최종 정확도는 54% vs 69%로 <em>낮았다</em> — 주제는 순수하지만 답하기엔 너무 작은 조각. <strong>골든셋에서 측정하기 전까지 실험적으로 취급</strong> <span class="tag tag-x">2차 출처·미검증</span></td></tr>
+              <tr><td class="name">명제 단위 (Dense X)<span class="sub">arXiv:2312.06648</span></td><td data-label="방식">LLM/소형 모델(Propositionizer)이 구절을 원자적·자기완결적 사실 명제로 재작성해 인덱싱, 반환은 부모 구절</td><td data-label="이길 때">사실형 QA, 위키피디아형 코퍼스, 컴플라이언스·법률 — 정확한 사실이 구절에 묻히지 않고 top-k에 표면화. 논문: 개방 도메인 QA에서 구절·문장 검색을 상회</td><td data-label="질 때">서사·종합 질의, 작은 코퍼스, 빠듯한 예산. 위키피디아 규모에서 인덱스 ~40–100배 증가(2차 종합). 명제는 담화 맥락을 잃음</td></tr>
+              <tr><td class="name">Late Chunking<span class="sub">Jina AI, arXiv:2409.04701</span></td><td data-label="방식">긴 컨텍스트 임베더로 문서 <em>전체</em>를 먼저 임베딩한 뒤 청크 경계별로 토큰 임베딩을 평균 풀링. 추가 학습 불필요</td><td data-label="이길 때">청크 간 참조·대명사가 많은 긴 문서(법률, 긴 기사). BGE-M3(8192 토큰)가 해당</td><td data-label="질 때">~512 토큰 미만 문서·짧은 독립 스니펫에는 무효(no-op). 경계 단서는 여전히 필요</td></tr>
+              <tr><td class="name">Contextual Chunking<span class="sub">Anthropic</span></td><td data-label="방식">§02 — LLM이 쓴 50–100 토큰 맥락을 청크마다 앞에 붙임</td><td data-label="이길 때">청크 정체성이 실패 원인인 고가치 코퍼스. 하이브리드+리랭킹과 누적됨</td><td data-label="질 때">저가치·고회전 코퍼스, 재인덱싱 비용</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          <p class="ct">실무 기본값 (벤치마크가 아닌 실무 합의)</p>
+          <p>재귀 청킹 256–512 토큰, 오버랩 10–20%. 정밀 검색과 생성 컨텍스트 충분성이 충돌하면 small-to-big(작게 검색, 부모/창 반환). 청크 크기는 직관이 아니라 골든셋의 Recall@k / RAGAS context recall로 조정한다. Vectara NAACL 2025 연구(2차 보고 기준)에서는 <strong>청킹 구성이 임베딩 모델 선택만큼, 혹은 그 이상으로 검색 품질에 영향</strong>을 줬다 — 평가 시간은 모델 선정만이 아니라 청킹에도 배정할 것.</p>
+        </div>
+
+        <h3>메타데이터 보강 — 인덱스 시점에 붙이지 않으면 나중에 필터할 수 없다</h3>
+        <p>청크마다 저장: <code>document_id, chunk_id, page, bbox, section_path (H1&gt;H2&gt;H3), document_type, source, version/effective_date, language, tenant_id, acl[], entities (인물·조직·코드·ID), summary/context</code>. 메타데이터가 필터링(§04), 출처·인용(§05), 삭제·재구축을 가능하게 한다. Qdrant에서는 필터 대상 payload 인덱스를 대량 수집 <em>전에</em> 만들어야 빠르다(§08).</p>
+      </section>
+
+      <!-- ================= 04 RETRIEVAL ================= -->
+      <section id="retrieval">
+        <div class="sec-head"><span class="sec-num">04</span><h2>검색 최적화 — 깔때기를 측정 가능하게</h2></div>
+        <p class="sec-intro">확립된 프로덕션 깔때기: <span class="mono" style="font-size:13.5px">질의 → [메타데이터/ACL 필터 먼저] → 하이브리드(dense+sparse, 각 ~100 prefetch) → RRF/DBSF 융합 → 크로스인코더 리랭킹(50–100) → top 5–20 → 토큰 예산 컨텍스트 → LLM</span></p>
+
+        <h3>하이브리드 + RRF</h3>
+        <ul>
+          <li>dense는 정확한 식별자·코드·희귀어를 놓치고, BM25는 패러프레이즈·동의어를 놓친다. 원점수가 아닌 <strong>순위</strong>로 융합한다(코사인 ∈ [−1,1]과 무한대 BM25는 비교 불가). RRF: <code>score(d) = Σ 1/(k + rank(d))</code>, 고전적 k=60 (Cormack et al. 2009).</li>
+          <li><strong>Qdrant 주의</strong> <span class="tag tag-v">원문 확인</span> — Query API(prefetch + 본 쿼리, v1.10+)의 RRF는 <strong>기본 k=2, 0-기반 순위</strong>다. k는 v1.16부터 설정 가능(<code>{"rrf": {"k": 60}}</code>), 가중 RRF는 v1.17부터. k=60을 명시 없이 복사하지 말 것. DBSF(v1.11)는 점수 분포를 정규화 — 원점수 크기를 신뢰할 때 사용. 평가셋이 있으면 train/val로 가중치를 조정하고, 없으면 (1,1)로 둔다. 분산 컬렉션에서 샤드를 가로질러 융합하려면 융합은 prefetch 내부가 아니라 <em>본 쿼리</em>에 있어야 한다.</li>
+          <li><strong>BGE-M3 하나로 하이브리드 출처 통일:</strong> 한 번의 패스로 dense(1024차원) + sparse(학습된 용어 가중치, SPLADE류) + ColBERT식 멀티벡터 반환(§08). Qdrant에 별도 BM25 인덱스나 sparse 모델이 불필요해지는 대신, 서빙할 모델이 하나가 된다.</li>
+        </ul>
+
+        <h3>리랭커</h3>
+        <ul>
+          <li>크로스인코더는 (질의, 문서)를 전 층에 걸쳐 함께 읽기 때문에 압축이 없고, bi-encoder 코사인이 가장 약한 1–5위 정밀도를 고친다. 전형적 패턴: top 100 검색 → 리랭킹 → top 10 (Anthropic은 top 150 → top 20 사용).</li>
+          <li>NDCG@10 +5–15 같은 수치는 블로그 수준 보고 <span class="tag tag-p">실무자 주장</span> — 인용 가능한 벤치마크가 아니므로 자기 셋에서 측정할 것.</li>
+          <li><code>BAAI/bge-reranker-v2-m3</code>(~568M, 8192 컨텍스트, MIT)이 BGE-M3의 설계상 짝이다. TEI <code>/rerank</code>로 서빙(§08). 리랭킹 비용은 후보 수에 비례 — 풀(pool) 크기는 희망이 아니라 지연 예산으로 캡을 건다.</li>
+          <li><strong>ColBERT 재채점:</strong> dense 후보 ~100개를 가져온 뒤 멀티벡터(<code>colbert</code>)로 재채점하는 다단계 쿼리가 late interaction의 정위치. 재채점 전용 벡터는 HNSW 비활성화(<code>m=0</code>).</li>
+        </ul>
+
+        <h3>질의 확장 / HyDE — 쓸 때와 건너뛸 때</h3>
+        <p>질의가 짧거나 모호하거나 어긋날 때만 쓴다. 이미 정확한 식별자이거나 잘 구성된 질문이면 건너뛴다. HyDE(§02), multi-query/RAG-Fusion(§02), step-back(질의 추상화), 분해(다중 홉용 하위 질문) 모두 LLM 호출 1회 + 검색 N회를 더하고 모두 이탈할 수 있다 — 변형을 게이트하고, 원 질의를 융합 집합에 유지하고, 융합 뒤에 리랭킹한다(어떤 변형도 검색하지 못한 후보는 리랭커가 복구할 수 없다).</p>
+
+        <h3>메타데이터·ACL 필터는 순위를 매기기 전에</h3>
+        <div class="callout bad">
+          <p class="ct">생성 후가 아니라, 벡터 DB 안에서, 순위 전에 필터한다</p>
+          <p>Qdrant <code>query_filter</code>는 HNSW 탐색 중 적용(사전 필터링)되므로, 걸러진 테넌트·ACL 문서는 후보 풀에도, 프롬프트에도, 로그에도 들어가지 않는다. 페이로드: <code>tenant_id</code>(키워드 인덱스, 테넌트별 HNSW는 <code>is_tenant=True</code>, 대형 테넌트는 샤드 키), <code>acl[]</code>, <code>document_type</code>, 날짜 범위. Qdrant는 인가 시스템이 아니다 — 앱이 매 질의마다 인증된 사용자의 신원·권한에서 필터를 도출해야 하고, 권한이 바뀐 문서의 낡은 ACL 페이로드는 유출 위험이므로 재인덱싱이나 갱신 시 재확인이 필요하다. 의료 도메인의 같은 규칙: "요청 사용자의 신원으로 질의 시점에 필터링… 넓게 검색한 뒤 가리려(redact) 하면 이미 모델 컨텍스트에 내용이 들어간 뒤다" <span class="tag tag-x">2차 출처</span></p>
+        </div>
+
+        <h3>Top-k 조정 — 상수가 아니라 곡선의 무릎(knee)</h3>
+        <p>top-k는 재현율/정밀도/토큰 예산의 트레이드오프이며 골든셋에서 조정한다. k가 커지면 Recall@k는 오르지만 노이즈·비용·"lost in the middle" 열화가 붙는다. Anthropic이 top-20이 top-10/5보다 좋았다고 한 것은 리랭킹이 있는 <em>그들 셋업</em>의 결과로, 이전되지 않는다. 절차: 검색 k(20/50/100) × 리랭킹 후 k(5/10/20)를 스윕해 Recall@k, context precision, faithfulness, 질의당 토큰을 그리고 최대값이 아닌 무릎을 고른다.</p>
+
+        <h3>컨텍스트 압축 / 토큰 예산</h3>
+        <p>긴 컨텍스트가 좋은 컨텍스트는 아니다. Liu et al. 2023("Lost in the Middle", TACL): 다중 문서 QA에서 관련 문서가 처음/끝에 있을 때 정확도가 가장 높고 중간에서 유의하게 떨어졌으며, 답변 품질은 검색 재현율보다 훨씬 먼저 포화됐다. 완화책은 안전한 순서대로:</p>
+        <ol>
+          <li><strong>선택 먼저</strong> — 무관한 문서 전체를 버린다(검색+리랭킹). 가장 싸고 가장 충실한 압축.</li>
+          <li><strong>순서</strong> — 최상의 근거를 프롬프트 처음/끝에 배치(bookending).</li>
+          <li><strong>요약/추출</strong> — RECOMP식 학습형 압축기, LongLLMLingua(질문 인식). LlamaIndex 블로그는 토큰 ¼로 정확도 최대 +21.4% 주장 <span class="tag tag-x">2차 출처 — 자기 데이터로 검증</span></li>
+          <li><strong>토큰 가지치기</strong> — LLMLingua/Selective Context(소형 모델 퍼플렉시티 가지치기). 희귀하지만 핵심인 용어를 버릴 위험 — 질문 인식 변형이 안전.</li>
+          <li><strong>예산을 명시</strong> — <code>context_tokens = k × avg_chunk_tokens + overlap</code>. 질의 유형별 하드 예산(사실 조회: 작게, 종합: 크게)을 프롬프트가 아닌 코드로 강제.</li>
+        </ol>
+        <p>압축률은 과제별로 조정해야 한다 — 과하면 의미가 파괴되고 답이 뒤집힌다 (Manning, <em>RAG: The Foundational Ideas</em> ch. 13 <span class="tag tag-x">2차 출처</span>).</p>
+
+        <h3>평가 주도 조정 (AutoRAG식)</h3>
+        <p><strong>AutoRAG</strong> <span class="tag tag-x">2차 출처</span> — QA 데이터셋(<code>qa.parquet</code>) + 코퍼스(<code>corpus.parquet</code>)를 주고 YAML로 모듈 라인을 선언하면 조합을 검색·생성 지표로 평가해 최적 파이프라인을 찾는 RAG AutoML. <strong>도구는 QA 셋만큼만 좋다</strong> — 코퍼스에서 합성한 QA는 성능을 과대평가하고 실제 사용자 표현·모호함·답할 수 없는 질문을 과소대표한다. AutoRAG 없는 최소 버전: 버전 관리되는 YAML 설정 + 동결된 골든셋 + 청크 크기·k·융합 가중치·리랭킹 깊이를 스윕하며 지표와 비용/지연을 기록하는 스크립트. 검색기·청킹·임베딩이 바뀔 때마다 재실행한다.</p>
+      </section>
+
+      <!-- ================= 05 GENERATION ================= -->
+      <section id="generation">
+        <div class="sec-head"><span class="sec-num">05</span><h2>생성 최적화 — 인용, 거부, 검증</h2></div>
+
+        <h3>인용 기반 생성 (Citation-grounded)</h3>
+        <ul>
+          <li><strong>프롬프트 계약:</strong> 제공된 구절만으로 답하고, 모든 사실 주장에 청크 ID(문서+페이지+청크) 인용을 붙이며, 인용할 수 없는 주장은 하지 않는다. <strong>코드로 검증</strong>한다 — 인용된 ID가 전부 검색 집합에 존재해야 하고, 조작된 인용이 있는 답은 제거/거부한다.</li>
+          <li><strong>인용 단위는 도메인마다 다르다:</strong> 임상·법률에서는 문단 단위 인용으로 부족하다 — 검증하려면 문장 단위 출처에 PMID/발행 연도/효력 발생일이 필요하다 <span class="tag tag-x">2차 출처</span>. 수집 시점에 페이지+bbox를 저장(§03)해야 인용이 청크가 아니라 <em>위치</em>를 가리킬 수 있다.</li>
+          <li><strong>근거 우선 시스템 프롬프트 패턴:</strong> 제공된 근거를 1차 진실로 취급, 무관한 검색 자료는 무시, 인용을 절대 조작하지 않음, 문서가 충돌하면 조용히 고르지 말고 충돌을 표면화 <span class="tag tag-x">2차 출처 — RAG 특화 모델 카드 사례</span></li>
+          <li><strong>검증 층:</strong> 생성 후 근거성 검사 — 답을 원자적 주장으로 분해해 각 주장을 검색 근거와 대조(임베딩 유사도, NLI 함의, 소형 검증 LLM). 검사자가 해결자의 답을 보면 그 오류를 재생산할 수 있어(확증 편향) MARCH 프레임워크(ACL 2026)는 검사자를 격리한다 — <strong>실험적, 프로덕션 기본값 아님</strong>. 더 싼 프로덕션 패턴: 주장→근거 함의 검사(소형 모델) + 인용 커버리지 게이트.</li>
+        </ul>
+
+        <h3>근거 없을 때 거부 — 실패가 아니라 가치 있는 출력</h3>
+        <p>거부는 <strong>네 지점</strong>에서 결정한다: ① 검색 — 관련도 임계값을 넘는 구절이 없음. ② 생성 — 근거가 질문에 불충분. ③ 접근 — 관련 구절은 있으나 사용자에게 권한 없음(존재 자체를 누설하지 않고 거부). ④ 범위 — 도메인 밖 질의.</p>
+        <ul>
+          <li>근거 충분성 점수로 답/거부를 형식화한 PAGE-RAG(책 길이 데이터셋에서 답할 수 없는 질문 24/24를 정확히 거부, 제약 제거 시 4/24 — 논문 주장 <span class="tag tag-x">2차 출처</span>), 검증 가능한 보상으로 거부를 학습한 Ground-GRPO(arXiv:2506.15522) 등이 방향을 보여준다.</li>
+          <li><strong>프롬프트만으로는 거부가 취약하다</strong> — 지시 튜닝 모델은 "명시된 답을 놓치거나, 잘못 인용하거나, 근거가 있는데 거부하는" 실패를 곧잘 한다(Ground-GRPO 초록). 거부는 검색 점수 임계값 + 검증 게이트로 뒷받침하고, 골든셋의 <strong>답할 수 없는 질문 슬라이스</strong>로 테스트한다(§06).</li>
+        </ul>
+
+        <h3>프롬프트 템플릿 · 모델 크기 · Thinking 모드</h3>
+        <ul>
+          <li><strong>템플릿:</strong> 질의 유형마다 하나씩, 버전 관리. 자리: 시스템 규칙(근거/거부), 근거 블록(<code>[S1] 문서, p.X</code> 라벨), 질문, 요구 출력 형태(짧은 답/목록/표/종합). 지시는 그대로 두고 압축은 <em>데이터</em>에만(§04).</li>
+          <li><strong>작은 모델 vs 큰 모델:</strong> 큰 모델은 복잡한 추론·지시 따르기·긴 컨텍스트에 강하지만 70B는 7B 대비 연산 ~10배, 토큰 생성도 수 배 느리다. 작은 모델은 싸고 빠르고 단일 GPU에 들어가며 LoRA 파인튜닝이 가능하다. 좁은 도메인에서는 <strong>검색 좋은 작은 모델이 컨텍스트 없는 큰 모델을 자주 이긴다</strong> — 근거 있는 QA에서는 모델 크기보다 검색 품질이 지배적이다(여러 실무 출처. 흔히 인용되는 "7B+RAG 85% vs 175B 무RAG 60%" 같은 수치는 일화이지 벤치마크가 아니다 — 측정값으로 인용 금지).</li>
+          <li><strong>이 스택의 라우팅:</strong> Qwen3-32B가 중간 길이다 — 종합·다중 홉에 충분히 크고 한 노드 TP=2에 들어간다(§08). 사실 조회는 32B non-thinking, 다중 홉·종합·에이전트 단계는 thinking, 라우팅·채점·질의 재작성·검증 같은 지연 민감 호출은 소형 모델(예: Qwen3-8B). 소형 모델의 신뢰도/검증이 실패할 때만 큰 모델로 에스컬레이션.</li>
+          <li><strong>Thinking on/off</strong> (vLLM 레시피 <span class="tag tag-v">원문 확인</span>): 켤 때 — 다단계 추론, 모호·불완전 정보, 계획/에이전트 조율, LLM-as-judge, 코드/수학. 끌 때 — 사실 조회, 제공된 구절 요약, 잡담, 지연 민감 경로 전(全). 샘플링: thinking <code>temperature=0.6, top_p=0.95, top_k=20</code> / non-thinking <code>temperature=0.7, top_p=0.8</code>. Thinking 토큰은 시간과 KV 캐시를 먹는다 — 예산을 잡고, <code>&lt;think&gt;</code>를 사용자 답변에서 제거하고, thinking 내용이 근거에 없는 인용을 누설하지 않게 한다.</li>
+        </ul>
+
+        <h3>자기 일관성 / 검증</h3>
+        <p>temperature &gt; 0으로 N개 답을 샘플링해 다수결/의미적 일관성이 가장 높은 답을 택한다. 불일치는 더 유창한 샘플을 고르라는 신호가 아니라 <strong>기권하거나 에스컬레이션하라는 신호</strong>다. 비용이 N배이므로 고위험·저물량 질의(법률·의료·CTI)나 오프라인 평가에만 쓴다. 순수 자기 일관성보다 <em>검증자</em>(주장 단위 근거 검사)를 우선한다 — 검색이 틀리면 모델은 일관되게 틀릴 수 있다. Chain-of-verification(생성 → 검증 질문 초안 → 근거만으로 답변 → 수정)은 더 강하지만 아직 실험적인 변형이다.</p>
+      </section>
+
+      <!-- ================= 06 EVALUATION ================= -->
+      <section id="evaluation">
+        <div class="sec-head"><span class="sec-num">06</span><h2>평가 — 골든셋 없이는 조정도 없다</h2></div>
+
+        <h3>RAGAS 지표 (Es et al., EACL 2024)</h3>
+        <p class="sec-intro">LLM-as-judge 프레임워크. 네 지표가 서로 다른 부품을 진단한다. 점수는 심판 모델의 추정치이지 정답이 아니며, 심판이 바뀌면 드리프트한다 — <strong>심판 모델+버전을 고정</strong>하고 온프레미스에서는 로컬 심판(예: Qwen3-32B)을 둔다. 가이드에 나오는 임계값(faithfulness &gt;0.80, answer relevancy &gt;0.85, context precision &gt;0.75, context recall &gt;0.80)은 실무 제안이지 표준이 아니다 <span class="tag tag-p">실무자 주장</span>.</p>
+        <div class="tbl-wrap">
+          <table class="cardize">
+            <thead><tr><th>지표</th><th>정의</th><th>참조 필요</th><th>진단 대상</th></tr></thead>
+            <tbody>
+              <tr><td class="name">Faithfulness</td><td data-label="정의">답변에서 근거가 뒷받침하는 주장 ÷ 전체 주장</td><td data-label="참조 필요">불필요</td><td data-label="진단 대상">생성기의 근거성</td></tr>
+              <tr><td class="name">Answer Relevancy</td><td data-label="정의">원 질문과, 답변에서 생성한 질문들(기본 3개)의 평균 코사인 유사도</td><td data-label="참조 필요">불필요</td><td data-label="진단 대상">생성기의 관련성</td></tr>
+              <tr><td class="name">Context Precision</td><td data-label="정의">관련 청크가 무관한 청크보다 위에 랭크되는 정도(관련도로 가중한 precision@k)</td><td data-label="참조 필요">선택(참조 또는 응답)</td><td data-label="진단 대상">검색기의 랭킹</td></tr>
+              <tr><td class="name">Context Recall</td><td data-label="정의">검색된 컨텍스트에서 발견된 참조 주장 ÷ 전체 참조 주장</td><td data-label="참조 필요"><strong>필요</strong></td><td data-label="진단 대상">검색기의 커버리지</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p><strong>진단 패턴:</strong> faithfulness 높음 + context recall 낮음 = 근거는 있으나 불완전(검색이 근거를 놓침). context precision 높음 + faithfulness 낮음 = 검색은 좋은데 생성이 근거를 벗어남.</p>
+
+        <h3>Recall@k와 랭킹 지표</h3>
+        <p>라벨된 관련도가 있으면(어떤 청크가 어떤 질문에 답하는지) RAGAS와 함께 Recall@k / nDCG@k / MRR을 쓴다. Recall@20은 Anthropic의 대표 지표(1 − Recall@20 = 검색 실패율). 하나의 문서가 답이면 MRR, 관련도가 단계형이면 nDCG@k. <strong>k를 항상 함께 보고한다</strong> — Recall@5와 Recall@100은 비교할 수 없다.</p>
+
+        <h3>종단간 골든셋</h3>
+        <ul>
+          <li><strong>실제 사용자 질문 + 프로덕션 실패</strong>에서 구축하고, 질의 유형(§09)과 도메인으로 층화한다. 항목: 질문, 기대 답/핵심 주장, 골드 청크 ID, 그리고 명시적인 <strong>답할 수 없는 슬라이스</strong>(거부 테스트).</li>
+          <li>같은 질문의 패러프레이즈(검색 견고성)와 적대적 사례(비슷하지만 틀린 문서, 충돌하는 출처, 낡은 버전 vs 현행 버전)를 포함한다.</li>
+          <li>코퍼스 합성 QA는 부트스트랩일 뿐 대체재가 아니다 — 재현율을 과대평가하고 실제 표현을 놓친다.</li>
+          <li>셋을 동결·버전 관리하고, 파이프라인이 바뀔 때마다 재실행하며, 지표와 함께 질의당 비용/지연을 추적한다. Agentic RAG는 최종 답뿐 아니라 에이전트의 결정(검색 선택, 도구 선택, 다중 홉 완결성)도 채점한다.</li>
+        </ul>
+
+        <h3>실패 모드 분류 — Barnett et al. 7개 실패 지점 (CAIN 2024, arXiv:2401.05856)</h3>
+        <p class="sec-intro">실제 RAG 시스템 3종(연구·교육·생의학 QA) 연구. FP1–3은 검색 문제, FP4–7은 생성 문제 — 따로 진단한다. 저자들의 교훈: 검증은 운영 중에야 비로소 가능하고, 견고성은 첫날 설계가 아니라 시간에 걸쳐 쌓인다. 즉 완벽한 설정이 아니라 로깅·트리아지와 함께 출시한다.</p>
+        <div class="fps">
+          <div class="fp"><div class="fp-n">FP1 · 검색</div><div class="fp-t">콘텐츠 부재 (Missing content)</div><div class="fp-d">답이 코퍼스에 없는데 시스템이 답해버림 → 거부(§05), 코퍼스 공백 로깅</div></div>
+          <div class="fp"><div class="fp-n">FP2 · 검색</div><div class="fp-t">상위 랭크 누락 (Missed top-ranked)</div><div class="fp-d">답은 있으나 top-k 아래 → 하이브리드, 후보 풀 확대, 리랭킹, k 상향</div></div>
+          <div class="fp"><div class="fp-n">FP3 · 검색</div><div class="fp-t">컨텍스트 탈락 (Not in context)</div><div class="fp-d">검색됐으나 컨텍스트 통합 과정에서 탈락 → 토큰 예산·순서·압축(§04)</div></div>
+          <div class="fp"><div class="fp-n">FP4 · 생성</div><div class="fp-t">추출 실패 (Not extracted)</div><div class="fp-d">컨텍스트에 있는데 모델이 못 뽑음 — 노이즈/충돌, "lost in the middle" → 청크를 적게·잘 배치, 검증</div></div>
+          <div class="fp"><div class="fp-n">FP5 · 생성</div><div class="fp-t">형식 오류 (Wrong format)</div><div class="fp-d">요청한 표/목록/형식을 무시 → 구조화 출력·템플릿(§05)</div></div>
+          <div class="fp"><div class="fp-n">FP6 · 생성</div><div class="fp-t">구체성 오류 (Incorrect specificity)</div><div class="fp-d">너무 일반적이거나 너무 구체적 → 프롬프트 + 질의 유형 라우팅</div></div>
+          <div class="fp"><div class="fp-n">FP7 · 생성</div><div class="fp-t">불완전 (Incomplete)</div><div class="fp-d">맞지만 가용한 정보를 빠뜨림 → 문서별 분해, 종합 경로</div></div>
+          <div class="fp"><div class="fp-n">확장 · 2026</div><div class="fp-t">33개 실패 모드 / 16개 오류 유형</div><div class="fp-d">Garani(TrustNLP 2026): 7개 단계 33개 모드. Leung et al.(EACL 2026): 16개 오류 유형, DragonBall-EN 오류율 27%. 설계 리뷰용 지도로 쓰되 정착된 과학으로 취급하지 말 것 <span class="tag tag-x">2차 요약</span></div></div>
+        </div>
+      </section>
+
+      <!-- ================= 07 DOMAINS ================= -->
+      <section id="domains">
+        <div class="sec-head"><span class="sec-num">07</span><h2>도메인별 맞춤 설계</h2></div>
+        <p class="sec-intro">여섯 도메인이 같은 뼈대(코퍼스 특성 → 청킹 → 검색 → 리랭킹 → 생성/인용 → 보안 → 평가 중점)를 따른다. 도메인을 고르면 그 도메인의 설계가 아래에 펼쳐진다. 출처가 인용한 특성에서 도출한 설계 추론은 [추론]으로 표시했다.</p>
+        <div class="picker" id="domain-picker" role="group" aria-label="도메인 선택"></div>
+        <div class="panel" id="domain-panel" aria-live="polite"></div>
+      </section>
+
+      <!-- ================= 08 ON-PREM ================= -->
+      <section id="onprem">
+        <div class="sec-head"><span class="sec-num">08</span><h2>온프레미스 스택 — Qdrant · BGE-M3 · Qwen3-32B</h2></div>
+        <p class="sec-intro">이 조합은 정합성이 검증된 구성이다: BGE-M3의 세 가지 출력이 Qdrant의 세 가지 named vector와 정확히 대응하고, 리랭커는 같은 계열이며, TEI가 비생성 모델 둘을 같은 운영 패턴으로 서빙하고, vLLM이 OpenAI 호환 API로 생성 모델을 서빙한다. 전부 Apache/MIT 오픈 웨이트로 외부 API 호출 없이 클러스터 안에서 전 루프(로컬 소형 모델의 Contextual Retrieval, 로컬 심판의 RAGAS까지)를 닫을 수 있다. 함정은 아키텍처가 아니라 운영(GPU 메모리, 콜드 스타트, 기본 꺼진 인증, RRF k 기본값, CPU에서 TEI 배치 캡)과 평가(골든셋 없음 = 조정 없음)에 있다.</p>
+        <div class="tbl-wrap">
+          <table class="cardize">
+            <thead><tr><th>구성 요소</th><th>역할</th><th>검증된 것</th></tr></thead>
+            <tbody>
+              <tr><td class="name">Qdrant</td><td data-label="역할">벡터 DB — dense + sparse + 멀티벡터 named vector, 페이로드 필터링, 하이브리드 융합</td><td data-label="검증된 것">prefetch Query API(v1.10+), RRF/DBSF 융합, 다단계 재채점, <code>document_id</code> 그룹핑, 최신성 감쇠 공식 쿼리 <span class="tag tag-v">원문 확인</span>. 멀티테넌시 + 커스텀 샤딩 하이브리드 RAG는 문서화된 LlamaIndex 패턴 <span class="tag tag-x">2차 출처</span></td></tr>
+              <tr><td class="name">BGE-M3<span class="sub">BAAI/bge-m3 · arXiv:2402.03216</span></td><td data-label="역할">임베딩 — 한 번의 패스로 dense 1024차원 + sparse + 멀티벡터, 100개+ 언어, 최대 8192 토큰</td><td data-label="검증된 것">자기 지식 증류, 발표 당시 다국어·교차언어 검색 SOTA. 모델 하나로 셋(dense 임베더 + sparse 모델 + ColBERT 인코더)을 대체. MIT</td></tr>
+              <tr><td class="name">BGE reranker-v2-m3</td><td data-label="역할">크로스인코더 리랭커</td><td data-label="검증된 것">~568M 파라미터, 8192 토큰 컨텍스트, MIT. BGE-M3의 보완재로 설계됨 — "함께 쓰는 것이 설계된 경로" <span class="tag tag-x">2차 출처</span></td></tr>
+              <tr><td class="name">TEI<span class="sub">HF Text Embeddings Inference</span></td><td data-label="역할">임베딩 + 리랭커 서빙</td><td data-label="검증된 것">Rust 서버, 토큰 기반 동적 배칭, OpenAI 호환 <code>/v1/embeddings</code> + 네이티브 <code>/embed</code>·<code>/embed_sparse</code>·<code>/rerank</code>·<code>/predict</code>. 모델당 컨테이너 1개 — 임베딩용과 리랭크용은 배칭/지연 프로파일이 달라 인스턴스를 분리</td></tr>
+              <tr><td class="name">Qwen3-32B via vLLM</td><td data-label="역할">생성</td><td data-label="검증된 것"><span class="tag tag-v">원문 확인</span> (레시피, 2026-09-10 갱신) — 하이브리드 thinking/non-thinking, BF16 최고 정확도, <code>vllm serve Qwen/Qwen3-32B --tensor-parallel-size 2</code>(단일 노드), 요청별 thinking 토글(<code>enable_thinking</code> + reasoning parser), 샘플링 값은 §05 참조. HF 카드: vLLM ≥0.8.5</td></tr>
+              <tr><td class="name">Kubernetes</td><td data-label="역할">오케스트레이션</td><td data-label="검증된 것">독립 확장 단위로 분리 — 오프라인 수집/임베딩 잡(비동기 큐), Qdrant 앞 무상태 검색 서비스, GPU 노드 풀의 전용 vLLM 서비스. 분당 수백 쿼리 이상이거나 다중 레플리카·롤링 업데이트가 필요할 때만 가치 — 그 아래는 단일 VM + 리버스 프록시가 단순 <span class="tag tag-p">실무 지침</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>알려진 함정 7가지</h3>
+        <ol>
+          <li><strong>Qdrant는 기본으로 인증이 없다.</strong> 오픈소스 배포판은 API 키 설정, 사설망 바인딩, TLS, 읽기 전용/컬렉션 범위 자격증명을 6333/6334 노출 전에 갖출 것. 페이로드 인덱스는 대량 수집 <em>전</em> 생성. 차원/거리는 named vector 생성 시 고정 — 모델 교체는 제자리 교체가 아니라 새 컬렉션 + 재인덱싱이다. RRF 기본 k=2(0-기반) — 명시적으로 설정(§04). prefetch 내부 융합은 샤드별로만 융합된다.</li>
+          <li><strong>BGE-M3는 다국어 우선이다.</strong> 저자들이 단국어 능력은 "단일 언어 전용으로 설계된 모델을 넘지 못할 수 있다"고 명시(HF 카드). 영어 전용 코퍼스면 강한 영어 전용 임베더와 골든셋에서 벤치마크한 뒤 확정할 것.</li>
+          <li><strong>TEI 리랭커 CPU 배치 캡.</strong> 업스트림 bge-reranker-v2-m3에 ONNX 파일이 없어 TEI Candle 백엔드가 리랭크 배치를 4로 조용히 캡한다는 커뮤니티 보고 — 동적 배치 축을 가진 커뮤니티 ONNX 익스포트가 <code>--max-client-batch-size=32</code>를 복원 <span class="tag tag-x">커뮤니티 주장 — 배포 TEI 버전에서 검증</span>. GPU에서는 CUDA TEI 이미지 + <code>--dtype float16</code> + <code>--max-batch-tokens=16384</code>, 리랭크는 상위 20–50만(쌍당 선형 비용).</li>
+          <li><strong>Qwen3-32B 메모리.</strong> BF16 가중치 ~64GB + KV 캐시. TP=2는 GPU 2장(또는 양자화 시 80GB급 1장 — AWQ-INT4 가중치 ~19GB, 실무 노트). <code>--gpu-memory-utilization</code>은 0.95+가 아니라 0.85–0.90으로. reasoning 모드의 KV 압박이 더 크다. <strong>컨텍스트 길이 불일치 주의:</strong> vLLM 레시피는 네이티브 40K, 일부 모델 카드 요약은 32,768 토큰 — <code>--max-model-len</code>을 명시하고 긴 컨텍스트 동작을 테스트할 것.</li>
+          <li><strong>Kubernetes 위 vLLM.</strong> <code>nvidia.com/gpu</code> requests=limits로 고정(안 그러면 모델 팟 2개가 GPU 1장에 앉아 OOM). 준비 판정은 <code>/health</code>(모델 로드에 30–90초 — 컨테이너 시작 ≠ 준비). HPA는 CPU가 아니라 GPU 메모리 기준(DCGM/Prometheus/KEDA, <code>vllm:num_requests_waiting</code>·KV 사용률). vLLM 팟은 0으로 스케일 불가. 수집은 요청 경로 밖에(비동기 큐), vLLM은 CPU 바운드 검색 작업과 분리된 전용 GPU 노드 풀에. 참고: 커뮤니티 ingress-nginx는 2026년 3월 은퇴 — 새 클러스터를 그 위에 짓지 말 것 <span class="tag tag-x">2차 출처</span>.</li>
+          <li><strong>버전 드리프트는 시스템 리스크다.</strong> 임베딩 모델·청커·파서·리랭커 버전이 전부 검색 점수를 바꾼다. 버전을 고정하고, 버전별 골든셋 결과를 스냅샷하고, 업그레이드마다 평가를 재실행한다. Qdrant 컬렉션 스키마(차원) 때문에 이는 설정 변경이 아니라 마이그레이션이다.</li>
+          <li><strong>온프레미스 ≠ 평가 없음.</strong> 가장 흔한 온프레미스 실패는 "데이터가 비공개라서" 골든셋 없이 출시하는 것. 로컬 심판(Qwen3-32B) + 동결된 골든셋이 호스팅 평가 도구의 온프레미스 대체재다.</li>
+        </ol>
+      </section>
+
+      <!-- ================= 09 DECISION ================= -->
+      <section id="decision">
+        <div class="sec-head"><span class="sec-num">09</span><h2>의사결정 프레임워크</h2></div>
+
+        <h3>변형을 고르기 전에 — 체크리스트</h3>
+        <ul class="check">
+          <li><b>코퍼스 프로파일링 완료:</b> 크기, 포맷, 언어, 갱신 빈도, 구조화/비구조화 비율, 식별자 밀도, 버전·개정 규율</li>
+          <li><b>골든셋 구축:</b> 질의 유형별 실제 질문 ≥50개, 골드 청크, 답할 수 없는 슬라이스, 패러프레이즈, 적대적·니어미스 사례. 동결 + 버전 관리</li>
+          <li><b>베이스라인 측정:</b> naive RAG(재귀 청킹, dense만, top-k=10, 리랭킹 없음) — Recall@k, RAGAS 4지표, 지연, 질의당 토큰. 모든 업그레이드는 이 기준선을 골든셋에서 이겨야 한다</li>
+          <li><b>실패 트리아지 실행:</b> 베이스라인 실패를 Barnett 7개 지점(§06)으로 분류 — 다음 기술을 고르는 것은 유행이 아니라 실패 클래스다</li>
+          <li><b>보안 모델 정의:</b> 테넌트/ACL 필드, 검색 시점 필터 설계, 감사 로깅, 비밀/PII 처리, 웹 폴백 허용 여부(온프레미스는 보통 불가)</li>
+          <li><b>예산 설정:</b> p95 지연, 질의당 토큰, 인덱스 구축 비용, 재인덱싱 빈도</li>
+          <li><b>관측 가능성:</b> 단계별 로깅(질의 → 재작성된 질의들 → 검색 ID+점수 → 리랭킹 ID → 인용 → 거부 플래그) — 실패를 검색 탓인지 생성 탓인지 귀속할 수 있어야 한다</li>
+        </ul>
+
+        <h3>질의 유형별 결정 도구</h3>
+        <p class="sec-intro">질의 유형을 고르면 권장 경로와 피해야 할 것이 나온다. 어떤 경로를 타든 말단 규칙은 공통이다 — 임계값을 넘는 구절이 없으면 <strong>거부</strong>하고 코퍼스 공백을 기록하고, 인용 없는 주장은 제거/거부/에스컬레이션하며, 검증 신뢰도가 낮으면 고위험 질의에 한해 자기 일관성(N=3–5) 또는 사람 검토로 보낸다.</p>
+        <div class="picker" id="query-picker" role="group" aria-label="질의 유형 선택"></div>
+        <div class="panel" id="query-panel" aria-live="polite"></div>
+
+        <h3>도메인별 결정표 (§07 요약)</h3>
+        <div class="tbl-wrap">
+          <table class="cardize">
+            <thead><tr><th>도메인</th><th>기본 변형</th><th>실패 시 첫 업그레이드</th><th>기본값으로 쓰지 말 것</th></tr></thead>
+            <tbody>
+              <tr><td class="name">사이버보안 / CTI</td><td data-label="기본 변형">Advanced + 하이브리드 + 최신성 필터</td><td data-label="첫 업그레이드">ATT&amp;CK 위 GraphRAG, 명제 청킹</td><td data-label="쓰지 말 것">웹 폴백 CRAG(온프레미스), naive dense 단독</td></tr>
+              <tr><td class="name">법률</td><td data-label="기본 변형">Advanced + 구조 인식 + 버전 필터</td><td data-label="첫 업그레이드">Contextual Retrieval, 명제 청킹</td><td data-label="쓰지 말 것">의미 청킹(조항을 쪼갬), 파라메트릭 지식 답변</td></tr>
+              <tr><td class="name">의료</td><td data-label="기본 변형">Advanced + 계층 청킹 + 도메인 임베딩</td><td data-label="첫 업그레이드">동의어 확장, 문장 단위 인용 검증</td><td data-label="쓰지 말 것">고정 크기 청킹, 평가 없는 범용 임베딩</td></tr>
+              <tr><td class="name">기업 혼합 PDF</td><td data-label="기본 변형">분류 → 분할 → 필드 추출 + 하이브리드</td><td data-label="첫 업그레이드">스캔용 지연/VLM 파싱, 구조화 출력 검증</td><td data-label="쓰지 말 것">양식·송장에 산문 전용 청킹</td></tr>
+              <tr><td class="name">코드 / 개발자 문서</td><td data-label="기본 변형">Advanced + AST 청킹 + 식별자 BM25</td><td data-label="첫 업그레이드">호출 그래프 검색, 코드 인식 임베더</td><td data-label="쓰지 말 것">코드에 토큰 수 청킹</td></tr>
+              <tr><td class="name">건설 / 현장 문서</td><td data-label="기본 변형">Advanced 텍스트 RAG + 도면 OCR 경로</td><td data-label="첫 업그레이드">IFC GraphRAG(BIM), ColPali 시각 검색</td><td data-label="쓰지 말 것">도면을 산문으로 취급</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>구축 순서 — 단계마다 골든셋 개선으로 게이트</h3>
+        <div class="phases">
+          <div class="phase">
+            <div class="ph-n">PHASE 1 · 수 주</div>
+            <div class="ph-t">기본 파이프라인</div>
+            <ul>
+              <li>레이아웃 파싱 → 재귀 청킹</li>
+              <li>BGE-M3 하이브리드 + Qdrant RRF</li>
+              <li>BGE 리랭커</li>
+              <li>Qwen3-32B non-thinking, 인용 필수, 거부 임계값</li>
+              <li>골든셋 + RAGAS</li>
+            </ul>
+          </div>
+          <div class="phase">
+            <div class="ph-n">PHASE 2 · 측정된 실패에</div>
+            <div class="ph-t">실패 클래스별 처방</div>
+            <ul>
+              <li>청크 정체성 실패 → Contextual Retrieval <em>또는</em> Late Chunking</li>
+              <li>어휘 실패 → Multi-query / HyDE</li>
+              <li>랭킹 실패 → 리랭크 풀 확대</li>
+            </ul>
+          </div>
+          <div class="phase">
+            <div class="ph-n">PHASE 3 · Phase 2로 부족할 때만</div>
+            <div class="ph-t">루프와 그래프</div>
+            <ul>
+              <li>라우터 + 상한 있는 Agentic 루프</li>
+              <li>CRAG식 채점</li>
+              <li>종합·전역 질의용 RAPTOR / GraphRAG</li>
+            </ul>
+          </div>
+        </div>
+        <div class="callout warn">
+          <p class="ct">출시 규칙</p>
+          <p>자기 데이터에서 Recall@k/faithfulness를 움직이지 못하는 기술은, 논문 수치가 아무리 강해도 출시하지 않는다.</p>
+        </div>
+      </section>
+
+      <!-- ================= 10 OPEN QUESTIONS ================= -->
+      <section id="open">
+        <div class="sec-head"><span class="sec-num">10</span><h2>미검증 · 열린 질문</h2></div>
+        <p class="sec-intro">아래는 2026-12-02 리서치에서 1차 출처로 확인하지 못한 항목들이다. 방향성 참고로만 쓰고, 수치로 인용하지 않는다.</p>
+        <ul>
+          <li><strong>Vectara NAACL 2025 청킹 연구와 의미 vs 재귀 수치</strong>(재현율 91.9% / 정확도 54% vs 69%) — 2차 종합에서만 확인, 원논문 미검증.</li>
+          <li><strong>하이브리드 +3–7% NDCG, 리랭커 +5–15 NDCG@10</strong> — 블로그 수준 수치로, 읽은 출처에서 재현된 벤치마크 없음. 로컬에서 측정할 것.</li>
+          <li><strong>작은 모델 vs 큰 모델 정확도 일화</strong>(7B+RAG vs 175B 무RAG 등) — 실무자의 예시 이야기이지 벤치마크가 아니어서 이 문서의 수치에서 제외했다.</li>
+          <li><strong>LandingAI ADE Classify 가격·요율 제한·온프레미스 제공 여부</strong> — API 형태와 Preview 상태만 확인. 가격이나 자체 호스팅 옵션은 미검증. 온프레미스 등가물(로컬 분류기/Docling 레이아웃 라벨)은 설계 추론이다.</li>
+          <li><strong>Qwen3-32B 네이티브 컨텍스트</strong> — vLLM 레시피 40K vs 모델 카드 요약 32,768. <code>--max-model-len</code>을 명시하고 테스트할 것.</li>
+          <li><strong>2026 실패 분류 확장</strong>(Garani 33개 모드, Leung 16개 유형/오류율 27%) — 2차 요약으로만 확인, 원논문 미검증.</li>
+          <li><strong>이 스택 조합 자체의 벤치마크는 존재하지 않는다.</strong> Qdrant + BGE-M3 + bge-reranker-v2-m3 + Qwen3-32B 조합의 종단간 벤치마크는 어떤 출처에서도 찾지 못했다 — 조합의 정당성은 인터페이스 정합성(모델 하나 → Qdrant 벡터 유형 셋, 같은 계열 리랭커)이지 공개된 종단간 측정이 아니다. 이 조합의 수치는 골든셋(§06)으로만 확립할 수 있다.</li>
+          <li><strong>TEI CPU 배치 캡 주장</strong>은 커뮤니티 ONNX 익스포트 페이지 출처 — 실제 배포 TEI 버전으로 검증할 것.</li>
+          <li><strong>법률 도메인의 "인용 정확도 97%, 조작 인용 0건(4개월)"</strong> — 벤더 사례연구 주장. 벤치마크로 인용하지 않는다.</li>
+        </ul>
+      </section>
+
+      <!-- ================= 11 SOURCES ================= -->
+      <section id="sources">
+        <div class="sec-head"><span class="sec-num">11</span><h2>출처</h2></div>
+        <p class="sec-intro">2026-12-02 리서치 기준. "원문 확인"은 리서치 브라우저로 직접 읽은 것, 나머지는 검색 인덱스로 확인한 것이다. 이 문서의 모든 수치는 출처가 제시한 값을 그 범위와 함께 인용한 것이며, 지어낸 벤치마크는 없다.</p>
+        <h4>분류 · 논문</h4>
+        <ul class="src-list">
+          <li>Anthropic, "Introducing Contextual Retrieval", 2024-09-19 — <a href="https://www.anthropic.com/research/contextual-retrieval" target="_blank" rel="noopener">anthropic.com/research/contextual-retrieval</a> · 원문 확인</li>
+          <li>Gao et al., "Retrieval-Augmented Generation for Large Language Models: A Survey", arXiv:2312.10997 — <a href="https://geo.wiki/papers/gao-rag-survey-2023" target="_blank" rel="noopener">geo.wiki/papers/gao-rag-survey-2023</a></li>
+          <li>Edge et al., GraphRAG, arXiv:2404.16130 — <a href="https://arxiv.org/html/2404.16130v1" target="_blank" rel="noopener">arxiv.org/html/2404.16130v1</a></li>
+          <li>Sarthi et al., RAPTOR, arXiv:2401.18059 — <a href="https://arxiv.org/abs/2401.18059" target="_blank" rel="noopener">arxiv.org/abs/2401.18059</a> · 원문 확인(초록)</li>
+          <li>Gao et al., HyDE, arXiv:2212.10496 — <a href="https://arxiv.org/html/2212.10496v1" target="_blank" rel="noopener">arxiv.org/html/2212.10496v1</a></li>
+          <li>Yan et al., CRAG, arXiv:2401.15884 — <a href="https://ar5iv.labs.arxiv.org/html/2401.15884v3" target="_blank" rel="noopener">ar5iv.labs.arxiv.org/html/2401.15884v3</a></li>
+          <li>Santhanam et al., ColBERTv2, NAACL 2022 — <a href="https://aclanthology.org/anthology-files/pdf/naacl/2022.naacl-main.272.pdf" target="_blank" rel="noopener">aclanthology.org (PDF)</a></li>
+          <li>Chen et al., Dense X Retrieval, arXiv:2312.06648 — <a href="https://arxiv.org/pdf/2312.06648v2" target="_blank" rel="noopener">arxiv.org/pdf/2312.06648v2</a></li>
+          <li>Günther et al., Late Chunking, arXiv:2409.04701 — <a href="https://arxiv.org/html/2409.04701v1" target="_blank" rel="noopener">arxiv.org/html/2409.04701v1</a></li>
+        </ul>
+        <h4>수집 · 검색</h4>
+        <ul class="src-list">
+          <li>LandingAI ADE Classify 문서 — <a href="https://docs.landing.ai/ade/ade-classify" target="_blank" rel="noopener">docs.landing.ai/ade/ade-classify</a> · <a href="https://marketing.dev.landing.ai/ade/classify" target="_blank" rel="noopener">marketing.dev.landing.ai/ade/classify</a></li>
+          <li>파싱 엔진 비교 (Docling/Marker/MinerU/Unstructured), 2026-08 — <a href="https://www.llms.blog/posts/document-parsing-engines-in-production-rag-comparing-docling-marker-mineru-and-unstructured-architecture-layout-analysis-table-extraction-and-serving-economics" target="_blank" rel="noopener">llms.blog</a></li>
+          <li>Qdrant, "Hybrid and Multi-Stage Queries" — <a href="https://qdrant.tech/documentation/search/hybrid-queries/" target="_blank" rel="noopener">qdrant.tech/documentation/search/hybrid-queries</a> · 원문 확인</li>
+          <li>BGE-M3 논문, arXiv:2402.03216 — <a href="https://arxiv.org/html/2402.03216v3" target="_blank" rel="noopener">arxiv.org/html/2402.03216v3</a></li>
+          <li>AutoRAG — <a href="https://pypi.org/project/AutoRAG/" target="_blank" rel="noopener">pypi.org/project/AutoRAG</a></li>
+          <li>LongLLMLingua (LlamaIndex 블로그) — <a href="https://www.llamaindex.ai/blog/longllmlingua-bye-bye-to-middle-loss-and-save-on-your-rag-costs-via-prompt-compression-54b559b9ddf7" target="_blank" rel="noopener">llamaindex.ai/blog</a></li>
+        </ul>
+        <h4>생성 · 평가</h4>
+        <ul class="src-list">
+          <li>RAGAS 실습 가이드 — <a href="https://dev.to/ali_82f3409ed625e8ba8515b/evaluating-rag-with-ragas-a-hands-on-guide-54ac" target="_blank" rel="noopener">dev.to</a></li>
+          <li>Barnett et al., "Seven Failure Points…", CAIN 2024, arXiv:2401.05856 — 경유: <a href="https://builder.aws.com/content/3M0bNsOhQGGgBU7V0AJZ5Zfslhp/your-rag-found-the-right-document-the-answer-can-still-be-wrong" target="_blank" rel="noopener">builder.aws.com</a> · <a href="https://informopedia.com/guides/rag-failure-modes-taxonomy/" target="_blank" rel="noopener">informopedia.com</a></li>
+          <li>Ground-GRPO, arXiv:2506.15522 — <a href="https://arxiv.org/html/2506.15522v1" target="_blank" rel="noopener">arxiv.org/html/2506.15522v1</a> · PAGE-RAG, arXiv:2607.19301 — <a href="https://arxiv.org/pdf/2607.19301.pdf" target="_blank" rel="noopener">arxiv.org/pdf/2607.19301.pdf</a></li>
+        </ul>
+        <h4>도메인</h4>
+        <ul class="src-list">
+          <li>CTI — Trace2ATT&amp;CK, arXiv:2609.12841 — <a href="https://arxiv.org/html/2609.12841v2" target="_blank" rel="noopener">arxiv.org/html/2609.12841v2</a> · GraphRAG over ATT&amp;CK — <a href="https://builder.aws.com/content/3JZ2MTI3oc2IpiMoppk5980Hwm1/graph-rag-over-mitre-attck-retrieving-security-knowledge-by-its-relationships-not-its-prose" target="_blank" rel="noopener">builder.aws.com</a></li>
+          <li>의료 — <a href="https://www.inferenceanalytics.ai/healthcare/enterprise-rag" target="_blank" rel="noopener">inferenceanalytics.ai/healthcare/enterprise-rag</a> · <a href="https://www.therapetic.ai/blog/rag-clinical-guidelines-architecture.html" target="_blank" rel="noopener">therapetic.ai</a> · <a href="https://lal-jaouni.github.io/blog/clinical-rag-safety.html" target="_blank" rel="noopener">임상 RAG 안전성 블로그</a></li>
+          <li>코드 — <a href="https://zro2.one/learn/rag-for-code-documentation-tools/" target="_blank" rel="noopener">zro2.one/learn/rag-for-code-documentation-tools</a></li>
+          <li>건설/AEC — <a href="https://www.adlibsoftware.com/glossary/rag-for-engineering-documentation" target="_blank" rel="noopener">adlibsoftware.com</a> · <a href="https://pna-sessions.vercel.app/sessions/2026-04-24-aec-data--rag-pattern-survey-merged-best-of-3" target="_blank" rel="noopener">AEC 데이터·RAG 패턴 서베이 (2026-04-24)</a></li>
+        </ul>
+        <h4>온프레미스 스택</h4>
+        <ul class="src-list">
+          <li>vLLM 레시피, Qwen/Qwen3-32B (2026-09-10 갱신) — <a href="https://recipes.vllm.ai/Qwen/Qwen3-32B" target="_blank" rel="noopener">recipes.vllm.ai/Qwen/Qwen3-32B</a> · 원문 확인</li>
+          <li>Qdrant 하이브리드 멀티테넌시 (LlamaIndex) — <a href="https://developers.llamaindex.ai/python/framework/integrations/vector_stores/qdrant_hybrid_rag_multitenant_sharding/" target="_blank" rel="noopener">developers.llamaindex.ai</a></li>
+          <li>TEI + BGE 리랭커 — <a href="https://blog.lo0.es/en/posts/serving-embeddings-rerankers-tei-production/" target="_blank" rel="noopener">blog.lo0.es</a> · <a href="https://huggingface.co/newtechstudio/bge-reranker-v2-m3-onnx" target="_blank" rel="noopener">huggingface.co/newtechstudio (커뮤니티 ONNX)</a> · <a href="https://www.runlocalai.co/tasks/reranking" target="_blank" rel="noopener">runlocalai.co/tasks/reranking</a></li>
+          <li>vLLM/Kubernetes — <a href="https://markaicode.com/integrate/vllm-with-kubernetes/" target="_blank" rel="noopener">markaicode.com/integrate/vllm-with-kubernetes</a></li>
+        </ul>
+      </section>
+
+      <footer>
+        <div>RAG 설계 최적화 — 설계 기준 문서 · 리서치 기준일 2026-12-02 · 도메인별 설계는 §07, 질의 유형별 경로는 §09에서 계속 확장한다.</div>
+      </footer>
+    </main>
+
+    <script>
+      /* ---------- Domain explorer data (§6 of the design review) ---------- */
+      var DOMAINS = [
+        {
+          id: "cti", label: "사이버보안 / CTI",
+          traits: "빠르게 변한다(신규 CVE·보고서·IOC 매일). 구조화(STIX 2.1, ATT&CK) + 비구조화(CTI 보고서·블로그·티켓) 혼합. 식별자가 중요하다(CVE-2024-…, 해시, IP, 도메인, T1059.001 같은 기법 ID). 출처는 운영상 결정적 — 잘못된 기법 매핑은 대응을 오도한다.",
+          chunking: "보고서 섹션 기준 구조 인식 + 기법 설명은 명제 단위. IOC/ID는 원자적으로 — 지표를 청크 경계로 쪼개지 않는다. ATT&CK 기법은 일급 단위(ID + 이름 + 설명 + 완화/탐지)로 인덱싱하고 전술/기법/하위기법 계층을 메타데이터로.",
+          retrieval: "하이브리드 필수(dense는 정확한 IOC/ID를, BM25는 패러프레이즈된 TTP 설명을 놓침). 날짜(최신성 감쇠 — Qdrant 공식 쿼리의 published_at에 exp_decay), 출처 신뢰도, 캠페인/위협 행위자로 메타데이터 필터. 다중 홉 질문(기법 → 완화 → 탐지 → 그룹이 쓰는 기법)에는 ATT&CK 위 GraphRAG — ATT&CK는 \"문서가 아니라 그래프\"다.",
+          rerank: "상위 50–100에 크로스인코더. 최신성/출처 신뢰도를 두 번째 리랭크 신호로 고려.",
+          generation: "모든 주장에 기법 ID + 출처 보고서 + 날짜 인용. 충돌 표면화(두 보고서의 귀속 판단이 다르면). 다중 홉 귀속에는 thinking ON. 근거가 신뢰도 낮은 단일 출처뿐이면 거부.",
+          security: "CTI에는 피해자·민감 데이터가 자주 섞인다 — 테넌트/ACL 필터, 모든 검색 감사 로깅, 기밀 환경에서 웹 폴백 금지(CRAG의 웹 검색은 여기서 부채 — 두 번째 내부 코퍼스로 대체). 민감 보고서의 임베딩은 원본의 취급 요건을 상속한다.",
+          eval: "ATT&CK 매핑 정확도(Hit Rate@5 — Trace2ATT&CK: 로컬 최적 구성 기법 수준 HR@5 66.57%, Atomic Red Team 테스트 347개, RAG가 순수 프롬프팅 대비 최대 +15.44%p · arXiv:2609.12841, 2차 출처). 신규 보고서 수집 시간(최신성 SLA), 귀속 없는 주장에 대한 거부, 출처 완결성(모든 기법 주장이 추적 가능). 증거 노트: Trace2ATT&CK는 간결한 출처/실행 그래프가 원시 텔레메트리를 크게 상회하고, 8B 도메인 특화 모델이 70B+ 범용 모델과 경쟁함을 보였다 — 이 도메인에서는 원시 규모보다 그래프 구조 검색 + 특화가 낫다는 방증."
+        },
+        {
+          id: "legal", label: "법률",
+          traits: "길고, 계층적이고, 버전이 있다(법령·계약·판례). 정확한 문언이 중요하다. 인용은 \"문서\"가 아니라 조항/섹션/사건에 대한 것이다. 폐기된(superseded) 버전은 위험하다.",
+          chunking: "엄격한 구조 인식 — 조항/섹션을 단위로, 조항은 절대 쪼개지 않는다. Parent-document 검색(조항으로 검색, 섹션을 반환). 표/별표(schedule)는 온전하게 유지.",
+          retrieval: "하이브리드 + Contextual Retrieval(조항은 \"매출 3% 성장\"의 교과서적 사례 — 계약/당사자/날짜 맥락 없이는 무의미). 관할, 문서 유형, 버전/효력 발생일로 순위를 매기기 전에 필터 — 날짜 필터는 선호가 아니라 정확성 필터다.",
+          rerank: "크로스인코더. 가능하면 법률 도메인 리랭커/임베더를 고려.",
+          generation: "작동 문언(operative language)은 원문 그대로 인용. 조항 + 문서 + 버전 인용. 폐기/기각된 출처는 명시적으로 표시. 코퍼스에 준거 규정이 없으면 거부 — 모델이 파라메트릭 지식으로 법을 \"채우게\" 하지 않는다.",
+          security: "특권(privilege)/기밀 — 사안(matter)/고객별 ACL 필수. 감사 추적. 검색을 통한 사안 간 누출 금지(§04 필터).",
+          eval: "인용 정확도, 조항 수준 Recall@k, 버전 정확성(현행 버전을 인용했는가), 답할 수 없는 질문에 대한 거부율. (\"인용 정확도 97%, 조작 0건\" 류 수치는 벤더 사례연구 — §10 참조, 벤치마크 아님.)"
+        },
+        {
+          id: "medical", label: "의료 / 임상 가이드라인",
+          traits: "조밀하고 계층적이며 법적 결과를 동반한다. 용량은 약물 → 적응증 → 환자군에 속한다 — 그 사슬을 끊으면 품질 저하가 아니라 안전 오류다. 가이드라인은 효력 발생일 기준 버전 관리. 약어·동의어가 만연하다.",
+          chunking: "계층적 구조 청킹 — 장 → 질환/가이드라인 → 기준/권고를 잎 단위로, 부모 계층은 메타데이터로, 형제 맥락 창은 검색 시점에 비인덱스 접두사로. 기준 경계를 가로지르는 고정 512 토큰 청크는 해당 출처에서 \"구어적 의미의 환각이 아니라 의료 오류\"를 만든다고 지적된다 [2차 출처].",
+          retrieval: "하이브리드(BM25는 약물명/용량/코드) + 약어·동의어 질의 확장(큐레이션 맵). 도메인 임베딩(예: BiomedBERT)이 생의학 텍스트에서 범용 인코더를 상회한다는 실무 보고. 가이드라인 버전/효력 발생일과 사용자 역할로 필터.",
+          rerank: "크로스인코더. 근소한 차이의 잘못된 용량이 무답변보다 나쁘므로, 리랭크 깊이가 일반 KB보다 더 중요하다.",
+          generation: "PMID/가이드라인 번호/연도를 갖춘 문장 단위 출처. 모든 용량·금기 주장은 인용. 신뢰도 정량화. 도메인 밖 질의 거부. 결과적 답변에는 사람 개입(human-in-the-loop). 이 도메인에서 환각은 \"허용 가능한 실패 모드가 아니다\".",
+          security: "권한 인식 검색이 가장 결과적인 결정 — 요청 사용자의 신원으로 검색 시점에 필터. 벡터 저장소를 PHI로 취급(암호화, 보존, 감사).",
+          eval: "가이드라인 QA의 faithfulness + context recall(BioRAG 2026 절제 연구: BioASQ-13b에서 하이브리드 변형 faithfulness 0.53 / context recall 0.51 — 이 도메인이 얼마나 어려운지, 왜 임계값을 도메인별로 정해야 하는지 보여주는 낮은 절대값 · 2차 출처). 용량 추출 정확도, 범위 밖 질문 거부, 낡은 가이드라인 인용률."
+        },
+        {
+          id: "enterprise", label: "기업 KB · 혼합 PDF",
+          traits: "한 파일에 묶음이 섞인다(송장 + 패킹 슬립 + 영수증), 스캔+디지털 혼합, 표/양식, 일관성 없는 명명. 답은 산문이 아니라 문서 유형과 필드 값이다.",
+          chunking: "페이지 단위가 먼저 — 분류한 뒤 하위 문서로 분할(LandingAI Classify → Split 패턴, §03). 양식·송장은 필드 단위 추출(타입 스키마 + 값별 bbox 그라운딩). 산문 섹션은 재귀 청킹.",
+          retrieval: "하이브리드 + 강한 메타데이터 필터(문서 유형, 공급업체, 날짜, 금액 범위, 송장 번호는 벡터 검색이 아닌 정확 필터로). 송장/주문 번호는 BM25/sparse.",
+          rerank: "적당한 풀에 크로스인코더. 정확 조회는 결정적 필터 + 단일 청크 답변이 리랭킹을 이기는 경우가 많다.",
+          generation: "필드별 인용(문서, 페이지, bbox)을 갖춘 구조화 출력(JSON/표). 숫자는 LLM이 다시 타이핑하지 말고 추출 값에서 그대로 복사 — 코드로 추출 필드와 대조 검증한다.",
+          security: "재무 문서는 테넌트/고객 범위 — 고객/공급업체별 ACL, 로그의 PII 마스킹.",
+          eval: "필드 추출 정확도(답 F1이 아닌 필드별 F1), 문서 유형 분류 정확도, 송장 번호 질의의 종단간 조회 정확도, 문서당 수집 비용(지연 파싱 §03이 가장 크게 보상하는 도메인)."
+        },
+        {
+          id: "code", label: "코드 / 개발자 문서",
+          traits: "구조 자체가 의미다(함수 → 클래스 → 모듈 → import → 호출 체인). 산문보다 식별자가 중요하다. 같은 개념이 코드·문서·주석·타입·테스트로 존재한다. 코드는 빠르게 변한다(버전/브랜치가 중요).",
+          chunking: "AST/tree-sitter 청킹 — 함수/클래스/메서드 단위, 함수를 반으로 쪼개지 않는다. 문서는 마크다운 섹션 단위. 시그니처 + 독스트링 + 파일/행 범위를 메타데이터로. \"인증은 어떻게 동작하나\"류 다중 홉을 위해 호출 관계(누가 누구를 부르는가)를 보조 그래프로 인덱싱.",
+          retrieval: "식별자 인식 BM25(camelCase/snake_case를 토큰으로 분할)를 갖춘 하이브리드. 코드 인식 임베더가 있으면 dense에 사용(범용 텍스트 임베더도 \"합리적으로\" 동작, 코드 전용이 더 낫다는 실무 합의). repo/브랜치/버전/언어로 필터.",
+          rerank: "크로스인코더 — (질의, 함수 + 독스트링)을 함께 채점.",
+          generation: "file:line_start–line_end + 함수명으로 인용. 코드는 원문 인용. \"코드가 하는 일\"(근거 있음)과 \"해야 할 일\"(근거 없음 — 거부하거나 제안으로 라벨)을 구분한다.",
+          security: "비공개 repo — 테넌트/repo ACL. 코드 속 비밀은 절대 반환 금지(스캔/마스킹). 독점 코드의 임베딩은 repo 접근 제어를 상속한다.",
+          eval: "함수 수준 골드셋의 Recall@k, 인용된 함수가 실제로 그 동작을 구현하는지로 판단하는 답 정확성, 낡음(브랜치 드리프트) 비율."
+        },
+        {
+          id: "construction", label: "건설 / 현장 문서",
+          traits: "스펙, RFI, 제출물(submittal), 검사 보고서, 안전 일지, 도면(CAD/PDF), 사진, 이메일 — 지저분하고 포맷이 섞이고 레거시 스캔이 많다. 답은 종종 단위와 개정이 붙은 숫자다(토크 스펙, 치수, 자재 등급). 개정/버전은 안전상 결정적이다.",
+          chunking: "텍스트 RAG는 스펙 섹션/RFI 단위 청킹(오늘 기준 프로덕션급). 도면은 별도 경로가 필요 — 산문 청킹이 아니라 내비게이션/카운팅용 OCR + 심볼 스포팅. 표/콜아웃은 도면 시트 + 개정과 함께 메타데이터로 유지.",
+          retrieval: "스펙/RFI/제출물은 하이브리드 텍스트 검색. 시트는 도면 인식 검색(OCR 텍스트 + 콜아웃 기하). BIM 요소 단위 Q&A를 위한 IFC GraphRAG(Neo4j + LLM 생성 Cypher)가 부상 중 — 학계 합의 수준, GA 아님 [2차 출처]. 온전한 디지털 시트에는 시각 검색(ColPali: 페이지 이미지를 직접 임베딩, late interaction, OCR 불필요)이 대안.",
+          rerank: "텍스트는 크로스인코더. 도면은 시트/개정 관련도로 재순위.",
+          generation: "스펙 섹션 + 개정 + 시트 번호 인용. 답이 어느 개정에서 왔는지 항상 명시. 더 새 개정이 존재하지만 검색되지 않았으면 표시. 안전 결정적 스펙에서 근거가 모호하면 거부.",
+          security: "프로젝트 기반 ACL(하청업체는 자기 범위만). 안전/사고 데이터 취급.",
+          eval: "스펙 값 정확도(정확한 숫자 + 단위 + 개정), RFI 해결 정확도, 도면 검색 정확도(카운팅 과제, 예: \"시트 E-201의 GFCI 콘센트 수\"), 개정 정확성 비율."
+        }
+      ];
+
+      var domainPicker = document.getElementById("domain-picker");
+      var domainPanel = document.getElementById("domain-panel");
+
+      function renderDomain(d) {
+        domainPanel.innerHTML =
+          "<h3>" + d.label + "</h3>" +
+          "<dl class='kv'>" +
+          "<dt>코퍼스 특성</dt><dd>" + d.traits + "</dd>" +
+          "<dt>청킹</dt><dd>" + d.chunking + "</dd>" +
+          "<dt>검색</dt><dd>" + d.retrieval + "</dd>" +
+          "<dt>리랭킹</dt><dd>" + d.rerank + "</dd>" +
+          "<dt>생성 · 인용</dt><dd>" + d.generation + "</dd>" +
+          "<dt>보안</dt><dd>" + d.security + "</dd>" +
+          "<dt>평가 중점</dt><dd>" + d.eval + "</dd>" +
+          "</dl>";
+      }
+      DOMAINS.forEach(function (d, i) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = d.label;
+        b.setAttribute("aria-pressed", i === 0 ? "true" : "false");
+        b.addEventListener("click", function () {
+          domainPicker.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+          b.setAttribute("aria-pressed", "true");
+          renderDomain(d);
+        });
+        domainPicker.appendChild(b);
+      });
+      renderDomain(DOMAINS[0]);
+
+      /* ---------- Query-type decision tool (§8.2) ---------- */
+      var QUERIES = [
+        {
+          id: "chat", label: "잡담 · 일반지식",
+          path: ["검색 없음 (Adaptive 라우팅)", "직접 답변"],
+          detail: "복잡도 분류기가 무검색으로 라우팅한다. 단, 라우터 오류는 조용한 실패 — 낮은 신뢰도면 검색 경로로 에스컬레이션하는 폴백이 필요하다.",
+          avoid: "불필요한 검색으로 비용·지연만 늘리는 것"
+        },
+        {
+          id: "exact", label: "정확한 식별자 조회",
+          hint: "송장 번호, CVE, 오류 코드, 조항 번호",
+          path: ["메타데이터 필터 + BM25/sparse 우선", "dense는 백업", "top 3–5", "LLM non-thinking"],
+          detail: "식별자는 의미가 아니라 문자열이다. 벡터 유사도가 아니라 결정적 필터와 어휘 매칭이 답한다.",
+          avoid: "HyDE, multi-query, GraphRAG — 전부 이탈과 비용만 더한다"
+        },
+        {
+          id: "factual", label: "사실 조회",
+          hint: "사실 하나, 구절 하나",
+          path: ["Advanced RAG: 하이브리드 + RRF", "리랭킹 50 → 5–10", "non-thinking, 인용 필수"],
+          detail: "기본 경로. 청크가 문서 정체성을 잃는 코퍼스면 Contextual Retrieval 또는 Late Chunking을 더한다.",
+          avoid: "근거 임계값 미달인데 답을 지어내는 것 — 거부한다"
+        },
+        {
+          id: "synthesis", label: "종합",
+          hint: "답이 여러 문서에 걸쳐 있음",
+          path: ["Advanced RAG, 큰 k + 리랭킹", "parent-document 반환", "thinking ON"],
+          detail: "긴 문서·주제 종합이면 RAPTOR 요약을 더한다. 문서별 분해가 FP7(불완전)을 막는다.",
+          avoid: "작은 k로 일부 문서만 보고 전체인 것처럼 답하는 것"
+        },
+        {
+          id: "multihop", label: "다중 홉",
+          hint: "A → B → C (예: 기법 → 완화 → 탐지)",
+          path: ["Agentic/Modular: 하위 질문으로 분해", "홉별 검색", "채점 → 재검색 (상한 3회)", "thinking ON + 검증 게이트"],
+          detail: "코퍼스가 그래프(ATT&CK, BIM/IFC)이거나 관계 자체가 답이면 GraphRAG를 더한다. 노드별 추적 로깅이 필수.",
+          avoid: "상한 없는 루프, 단일 패스로 억지 연결"
+        },
+        {
+          id: "global", label: "전역 · 센스메이킹",
+          hint: "\"주요 테마는?\", \"전체 보고서에서 무엇이 바뀌었나?\"",
+          path: ["GraphRAG (커뮤니티 요약, map-reduce)", "또는 RAPTOR (트리 요약)"],
+          detail: "코퍼스가 200K 토큰 미만이면 Anthropic의 지적대로 긴 프롬프트에 그냥 넣는 것이 답일 수 있다.",
+          avoid: "지점 조회용 벡터 RAG로 전역 질문에 답하려는 것"
+        },
+        {
+          id: "summary", label: "요약",
+          hint: "문서 또는 문서 집합의 요약",
+          path: ["문서 집합 검색", "parent 청크", "thinking ON", "구조화 출력"],
+          detail: "청킹은 토큰 수가 아니라 섹션 단위로. 요약 대상 자체가 근거이므로 질의 확장은 불필요하다.",
+          avoid: "HyDE — 요약할 문서가 이미 정해져 있다"
+        }
+      ];
+
+      var queryPicker = document.getElementById("query-picker");
+      var queryPanel = document.getElementById("query-panel");
+
+      function renderQuery(q) {
+        var steps = q.path.map(function (s) { return "<span class='pstep'>" + s + "</span>"; }).join("<span class='parr'>→</span>");
+        queryPanel.innerHTML =
+          "<h3>" + q.label + (q.hint ? " <span style='font-size:13.5px;color:var(--muted);font-weight:600'>" + q.hint + "</span>" : "") + "</h3>" +
+          "<div class='path'>" + steps + "</div>" +
+          "<p>" + q.detail + "</p>" +
+          "<p class='avoid'><b>피할 것:</b> " + q.avoid + "</p>";
+      }
+      QUERIES.forEach(function (q, i) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = q.label;
+        b.setAttribute("aria-pressed", i === 2 ? "true" : "false");
+        b.addEventListener("click", function () {
+          queryPicker.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", "false"); });
+          b.setAttribute("aria-pressed", "true");
+          renderQuery(q);
+        });
+        queryPicker.appendChild(b);
+      });
+      renderQuery(QUERIES[2]);
+    </script>
+  
+    <script>
+      /* ---------- Korean / English toggle ---------- */
+      (function () {
+        var PAIRS = [["RAG 설계 최적화", "RAG Design Optimization"], ["RAG Design System · 설계 기준 문서", "RAG Design System · Design Reference"], ["\"최고의 RAG\"는 하나가 아니다. 2026년 말 기준 프로덕션의 중심은", "There is no single \"best RAG.\" As of late 2026, the center of production practice is"], ["이고, 나머지는 코퍼스와 질의 유형에 따라 조건부로 얹는 업그레이드다. 이 문서는 방식 분류부터 수집·검색·생성 최적화, 평가, 도메인별 맞춤 설계, 온프레미스 스택, 의사결정 프레임워크까지를 하나의 체계로 정리한 설계 기준이다.", ", and everything else is a conditional upgrade layered on according to corpus and query type. This document is a design reference that organizes the whole system — from the taxonomy of approaches through ingestion, retrieval, and generation optimization, evaluation, per-domain designs, the on-premises stack, and a decision framework."], ["리서치 기준일", "Research date"], ["출발점", "Starting point"], ["선택적 파싱 아이디어 —", "The selective-parsing idea —"], ["LinkedIn 글 (사용자 공유)", "LinkedIn post (shared by the user)"], ["대상 스택", "Target stack"], ["원문 확인", "Verified in source"], ["2026-12-02 직접 읽고 확인", "Read and verified directly on 2026-12-02"], ["실무자 주장", "Practitioner claim"], ["블로그·현장 보고 수준, 벤치마크 아님", "Blog / field-report level, not a benchmark"], ["2차 출처", "Secondary source"], ["검색 인덱스/요약으로 확인", "Verified via search index / summary"], ["핵심 결론", "Core conclusions"], ["방식 분류", "Taxonomy"], ["수집 최적화", "Ingestion"], ["검색 최적화", "Retrieval"], ["생성 최적화", "Generation"], ["평가", "Evaluation"], ["도메인별 설계", "Per-domain design"], ["온프레미스 스택", "On-prem stack"], ["의사결정", "Decision framework"], ["미검증·열린 질문", "Unverified · open questions"], ["출처", "Sources"], ["핵심 결론 — 기본값은 Advanced RAG", "Core conclusions — the default is Advanced RAG"], ["프로덕션 기본 파이프라인은 아래 깔때기(funnel)다. 레이아웃 인식 파싱 → 구조 인식 청킹(시작점 256–512 토큰) → 하이브리드 검색 + RRF 융합 → 크로스인코더 리랭킹 → 토큰 예산 안에서 인용을 강제하는 프롬프트 → 근거가 부족하면 거부. 전 과정은 도메인 골든셋(RAGAS + Recall@k)으로 조정하고 회귀 테스트한다.", "The production default pipeline is the funnel below. Layout-aware parsing → structure-aware chunking (starting point: 256–512 tokens) → hybrid search + RRF fusion → cross-encoder reranking → a prompt that enforces citations within a token budget → refuse when evidence is insufficient. The whole process is tuned and regression-tested against a domain golden set (RAGAS + Recall@k)."], ["질의", "Query"], ["사용자 질문 + 인증된 신원", "User question + authenticated identity"], ["STEP 2 · 먼저", "STEP 2 · FIRST"], ["메타데이터 / ACL 필터", "Metadata / ACL filter"], ["순위 매기기 전에 테넌트·권한·버전으로 거른다", "Filter by tenant, permission, and version before ranking"], ["하이브리드 검색", "Hybrid search"], ["dense + sparse/BM25, 각 ~100개 prefetch", "dense + sparse/BM25, ~100 prefetched each"], ["RRF 융합", "RRF fusion"], ["점수가 아닌 순위로 융합", "Fuse by rank, not by score"], ["크로스인코더 리랭킹", "Cross-encoder reranking"], ["상위 50–100 → 5–20개로 압축", "Compress top 50–100 down to 5–20"], ["토큰 예산 컨텍스트", "Token-budget context"], ["질의 유형별 상한을 코드로 강제", "Per-query-type caps enforced in code"], ["인용 필수 생성", "Citation-required generation"], ["근거 없으면 거부, 모든 주장에 출처", "Refuse without evidence; cite every claim"], ["조건부 업그레이드 — 기본값이 아니라, 실패 유형이 부를 때만", "Conditional upgrades — not defaults; add them only when a failure type calls for them"], ["언제", "When"], ["청크가 문서 정체성을 잃을 때 — 대명사, \"그 회사\", 섹션 한정 사실. Anthropic 자체 테스트에서 검색 실패율 감소가 Contextual BM25까지 49%, 리랭킹 추가 시 67%", "When chunks lose their document identity — pronouns, \"the company,\" section-scoped facts. In Anthropic's own tests, retrieval failures fell 49% with Contextual BM25 and 67% with reranking added"], ["짧고 모호하거나 어휘가 어긋나는 질의만. 주제 이탈(topic drift)을 게이트로 막아야 한다", "Only for short, ambiguous, or vocabulary-mismatched queries. Topic drift must be gated"], ["다중 홉·모호·저재현 워크로드만. 실무자 보고로 토큰/지연 2–4배", "Only for multi-hop, ambiguous, low-recall workloads. Practitioner reports put token/latency cost at 2–4×"], ["— 반복 상한 필수", "— an iteration cap is mandatory"], ["코퍼스 전체에 대한 전역·종합 질의, 긴 문서만. 인덱스 구축이 비싸고 지점 조회(point lookup)에는 약하다", "Only for corpus-wide global/synthesis queries and long documents. Index construction is expensive and point lookups are weak"], ["설계의 주 변수는 모델 크기가 아니라 도메인이다", "The main design variable is the domain, not model size"], ["청킹, 메타데이터/ACL 필터링, 인용 단위(granularity), 거부 정책이 도메인마다 달라진다. 검색기·생성기 스택은 대체로 그대로 유지할 수 있다. 또 하나의 원칙 —", "Chunking, metadata/ACL filtering, citation granularity, and refusal policy all differ by domain. The retriever/generator stack can mostly stay the same. One more principle —"], ["코퍼스가 천천히 변하면 인덱스 시점에 비용을 지불하고", "pay at index time when the corpus changes slowly"], ["(맥락화, late chunking, RAPTOR 요약), 질의 시점 비용은 질의가 어려울 때만 쓴다.", "(contextualization, late chunking, RAPTOR summaries), and spend query-time cost only when the query is hard."], ["RAG 방식 분류", "A taxonomy of RAG approaches"], ["12가지 접근법의 핵심 아이디어, 이기는 조건, 지는 조건·비용. CRAG·Self-RAG·Agentic RAG는 별개 패러다임이 아니라 Modular RAG의 모듈로 조립되는 패턴이다.", "The core idea of each of the 12 approaches, when it wins, and when it loses / what it costs. CRAG, Self-RAG, and Agentic RAG are not separate paradigms but patterns assembled as modules of Modular RAG."], ["방식", "Method"], ["핵심 아이디어", "Core idea"], ["이길 때", "Wins when"], ["질 때 / 비용", "Loses when / cost"], ["청킹 → 임베딩 → ANN top-k → 프롬프트에 넣고 생성. 단발, 피드백 없음", "Chunk → embed → ANN top-k → stuff into the prompt and generate. Single-shot, no feedback"], ["프로토타입, 작고 깨끗한 단일 출처 코퍼스, 단순 사실 조회. 가장 싸고 빠르고 디버깅 쉬움", "Prototypes, small clean single-source corpora, simple fact lookups. Cheapest, fastest, easiest to debug"], ["패러프레이즈·어휘 불일치, 무관한 청크 유입, 검색 실패를 감지 못함. 베이스라인으로만 (Gao et al. 서베이)", "Paraphrase/vocabulary mismatch, irrelevant chunks leaking in, no way to detect retrieval failure. Baseline only (Gao et al. survey)"], ["같은 선형 구조에 검색 전(청킹·메타데이터·질의 재작성·라우팅·하이브리드)과 검색 후(리랭킹·필터·압축) 최적화", "The same linear structure, plus pre-retrieval optimization (chunking, metadata, query rewriting, routing, hybrid) and post-retrieval optimization (reranking, filtering, compression)"], ["프로덕션 기본값.", "The production default."], ["출처 1–3개, 대부분의 기업 KB. 복잡도 대비 정확도 최적", "1–3 sources, most enterprise KBs. Best accuracy per unit of complexity"], ["단계마다 자체 평가 신호가 없으면 조용히 성능이 무너진다. 조정·지연 비용 증가", "Without its own evaluation signal, each stage degrades silently. Tuning and latency costs grow"], ["파이프라인을 교체 가능한 모듈(search·memory·routing·fusion·predict)로 분해. 분기·루프·병렬 가능. LangChain/LlamaIndex/LangGraph가 운반체", "Decompose the pipeline into replaceable modules (search, memory, routing, fusion, predict). Branching, loops, and parallelism become possible. LangChain/LlamaIndex/LangGraph are the carriers"], ["실험이 많은 팀, 질의 유형별로 경로가 다른 혼합 워크로드, 모듈 단위 A/B 테스트", "Teams that experiment a lot, mixed workloads whose path differs by query type, per-module A/B testing"], ["오케스트레이션 복잡도, 추적·디버깅 난이도, 가변 지연", "Orchestration complexity, tracing/debugging difficulty, variable latency"], ["LLM 에이전트가 검색 여부·시점을 결정하고 문서를 채점, 질의를 재작성해 재검색, 답변까지 채점 (LangGraph StateGraph)", "An LLM agent decides whether and when to retrieve, grades documents, rewrites the query and re-retrieves, and grades the answer too (LangGraph StateGraph)"], ["다중 홉, 모호, 어휘 불일치, 첫 검색이 빗나가는 질의 — 실무 분석상 단발 RAG가 실패하는 약 30%", "Multi-hop, ambiguous, vocabulary-mismatched queries where the first retrieval misses — practitioner analyses put single-shot RAG failures at roughly 30%"], ["단발 대비 토큰/지연 2–4배", "2–4× the tokens/latency of single-shot"], [", 반복 상한(보통 최대 3회) 없으면 폭주. 쉬운 질의는 라우터로 싼 경로에", "; without an iteration cap (usually max 3) it runs away. Route easy queries down the cheap path"], ["LLM이 엔티티 지식그래프를 구축 → 커뮤니티로 분할 → 커뮤니티 요약을 상향식으로 사전 생성 → 질의는 요약들에 대한 map-reduce", "An LLM builds an entity knowledge graph → partitions it into communities → pre-generates community summaries bottom-up → a query runs map-reduce over the summaries"], ["코퍼스 전체에 대한 전역·센스메이킹 질의(\"주요 테마는?\", \"X와 Y의 관계는?\"). 이미 그래프인 코퍼스(MITRE ATT&CK). 논문은 ~100만 토큰 데이터셋에서 LLM-as-judge 기준 포괄성·다양성 우위 보고", "Corpus-wide global / sense-making queries (\"What are the main themes?\", \"How do X and Y relate?\"). Corpora that already are graphs (MITRE ATT&CK). The paper reports wins on comprehensiveness and diversity by LLM-as-judge on a ~1M-token dataset"], ["인덱스 구축 고비용, 빠르게 변하는 코퍼스에서 그래프 노후화, 지점 조회에 약함. 엔티티 추출 오류가 전파됨.", "Expensive index construction, graph staleness on fast-changing corpora, weak at point lookups. Entity-extraction errors propagate."], ["종합용으로는 실험~확립, 기본값은 아님", "For synthesis: experimental-to-established; not a default"], ["청킹 후 LLM이 문서 전체를 보고 청크별 맥락 50–100 토큰을 작성, 임베딩과 BM25 인덱스 양쪽에 앞에 붙임", "After chunking, an LLM reads the whole document and writes 50–100 tokens of context per chunk, prepended to both the embedding and the BM25 index"], ["청크만으로는 의미가 없는 코퍼스 — SEC 공시, 계약서, 보고서(\"매출 3% 성장\")", "Corpora where a chunk alone is meaningless — SEC filings, contracts, reports (\"revenue grew 3%\")"], ["청크당 1회성 인덱스 비용 (Anthropic: Claude 3 Haiku + 프롬프트 캐싱 기준 문서 100만 토큰당 $1.02 — 2024년 9월 가격, 자릿수 감각으로만)", "One-time indexing cost per chunk (Anthropic: $1.02 per 1M document tokens with Claude 3 Haiku + prompt caching — September 2024 pricing, order-of-magnitude only)"], [". 문서 변경 시 재실행", ". Re-run when documents change"], ["경량 검색 평가자가 문서를 채점 → Correct(분해-재구성으로 정제) / Ambiguous(정제 + 외부 검색) / Incorrect(폐기, 질의 재작성 후 웹 검색)", "A lightweight retrieval evaluator grades documents → Correct (refine via decompose-recompose) / Ambiguous (refine + external search) / Incorrect (discard, rewrite the query, web search)"], ["불완전·노후·정적 코퍼스, 검색이 자주 실패하는 오픈도메인 QA, 웹 폴백이 허용되는 환경", "Incomplete, stale, or static corpora; open-domain QA where retrieval often fails; environments where a web fallback is allowed"], ["평가자 임계값 보정이 관건(논문의 ~0.7은 예시). 온프레미스·망분리 환경에서는 웹 검색 불가 — 두 번째 코퍼스나 사람 에스컬레이션으로 대체.", "Evaluator threshold calibration is the crux (the paper's ~0.7 is an example). On-prem / air-gapped environments have no web search — substitute a second corpus or human escalation."], ["아이디어는 확립, 온프레미스 실증은 얇음", "The idea is established; on-prem evidence is thin"], ["모델이 반성 토큰을 생성에 끼워 넣도록 학습 — Retrieve{yes,no}, IsRel, IsSup, IsUse. 비평 모델은 GPT-4 주석으로 학습", "The model is trained to interleave reflection tokens into generation — Retrieve{yes,no}, IsRel, IsSup, IsUse. The critic model is trained on GPT-4 annotations"], ["최고 정확도의 적응형 검색 — 잡담·일반지식은 검색 생략, 근거 없는 주장 자체 필터링", "Highest-accuracy adaptive retrieval — skips retrieval for chit-chat/general knowledge, self-filters unsupported claims"], ["특수 토큰 학습이 필요해 Qwen3-32B에 기성품이 없음. 실무에서는", "It needs special-token training, so there is no off-the-shelf version for Qwen3-32B. In practice, implement it as a"], ["프롬프트 근사", "prompt approximation"], ["로 구현 — 구조화된 needs_retrieval + 주장별 근거 라벨 + 코드 검증(인용 ID가 검색 집합에 존재해야 함)", "— structured needs_retrieval + per-claim evidence labels + code verification (cited IDs must exist in the retrieved set)"], ["소형 분류기가 질의 복잡도를 추정 → 무검색 / 단단계 / 다단계 검색으로 라우팅", "A small classifier estimates query complexity → routes to no retrieval / single-step / multi-step retrieval"], ["쉬운 질의 다수 + 어려운 질의 소수의 혼합 워크로드, 비용·지연 통제", "Mixed workloads of many easy and few hard queries; cost and latency control"], ["라우터 오류는 조용한 실패 — 어려운 질의가 \"무검색\"으로 가면 환각. 자체 평가셋과 낮은 신뢰도 시 에스컬레이션 필요", "Router errors are silent failures — a hard query routed to \"no retrieval\" hallucinates. Needs its own eval set and escalation on low confidence"], ["임베딩 → 클러스터링 → LLM 요약을 재귀적으로 반복해 트리 구축. 여러 추상화 수준에서 검색", "Recursively embed → cluster → LLM-summarize to build a tree. Retrieve at multiple levels of abstraction"], ["긴 문서, 다단계 추론, 주제·종합 QA. 논문: QuALITY에서 GPT-4 기준 기존 최고 대비 +20%p 절대 정확도", "Long documents, multi-step reasoning, topic/synthesis QA. The paper reports +20%p absolute accuracy over the prior best with GPT-4 on QuALITY"], ["원문 확인(초록)", "Verified in source (abstract)"], ["인덱스 비용 O(n log n) + 클러스터마다 LLM 요약. 요약이 사실 조회에 필요한 정확한 숫자·이름을 잃을 수 있음. 짧은 문서에는 과함", "Indexing cost O(n log n) plus an LLM summary per cluster. Summaries can lose the exact numbers and names that fact lookups need. Overkill for short documents"], ["LLM이 가상의 답변 문서를 생성하고, 질의가 아니라", "An LLM generates a hypothetical answer document; you embed"], ["그것", "it"], ["을 임베딩해 실제 문서를 검색. 학습·라벨 불필요", "— not the query — and retrieve real documents. No training or labels required"], ["제로샷·라벨 없음, 짧은 질의 vs 긴 선언형 구절(질의-문서 비대칭), 신규 도메인. 논문: 비지도 Contriever를 상회, 파인튜닝 검색기와 대등", "Zero-shot / no labels, short queries vs. long declarative passages (query–document asymmetry), new domains. The paper beats unsupervised Contriever and matches fine-tuned retrievers"], ["질의마다 LLM 호출 추가. 가상이 환각된 프레이밍으로 검색을 끌고 갈 수 있음 —", "Adds an LLM call per query. The hypothetical can drag retrieval toward a hallucinated framing —"], ["근거가 아닌 검색 프로브로만", "use it only as a retrieval probe, never as evidence"], ["사용. 정확한 식별자 질의에는 약함(BM25 사용)", ". Weak on exact-identifier queries (use BM25)"], ["LLM이 질의 패러프레이즈 3–5개를 만들어 병렬 검색, RRF(k=60)로 융합. 변형: 재작성, step-back(추상화), 분해(하위 질문)", "An LLM creates 3–5 paraphrases of the query, searches them in parallel, and fuses with RRF (k=60). Variants: rewriting, step-back (abstraction), decomposition (sub-questions)"], ["모호한 질의, 동의어 간극, 다면적 질문. 재현율 +10–20%는 2차 출처의 실무 수치", "Ambiguous queries, synonym gaps, multi-faceted questions. The +10–20% recall figure is a practitioner number from secondary sources"], ["주제 이탈 — 변형이 인접하지만 무관한 문서를 끌어오고 RRF가 합의 이탈을 증폭. 완화: 변형 임베딩과 원 질의 코사인 <~0.7이면 제외", "Topic drift — variants pull in adjacent but irrelevant documents and RRF amplifies consensus drift. Mitigation: drop variants whose embedding cosine to the original query is <~0.7"], ["실무자 규칙", "Practitioner rule"], [". 분해는 종속 호출 체인이라 가장 느림", ". Decomposition is the slowest variant — a chain of dependent calls"], ["질의·문서 토큰마다 임베딩 1개, 관련도 = 질의 토큰별 최대 유사도(MaxSim)의 합", "One embedding per query/document token; relevance = the sum over query tokens of maximum similarity (MaxSim)"], ["세밀한 토큰 매칭 — 긴 구절 속 정확한 용어, 코드 식별자, 단일 벡터가 디테일을 씻어내는 긴 문서. ColBERTv2는 잔차 압축으로 용량 6–10배 절감", "Fine-grained token matching — exact terms inside long passages, code identifiers, long documents whose detail a single vector washes out. ColBERTv2 cuts storage 6–10× with residual compression"], ["문서당 다수 벡터의 저장·연산 비용. 거대한 코퍼스의 1단계 검색기가 아니라", "Storage and compute cost of many vectors per document. Its proper place is not as the first-stage retriever over a huge corpus, but as a"], ["dense 후보 ~100개에 대한 재채점 단계", "re-scoring stage over ~100 dense candidates"], ["로 쓰는 것이 정위치 (Qdrant 네이티브 지원, BGE-M3도 같은 패스로 멀티벡터 출력)", "(native Qdrant support; BGE-M3 also emits multi-vectors in the same pass)"], ["비용·지연 순서 (정성적, 확립된 순서)", "Cost / latency ordering (qualitative, established order)"], ["임베딩 1 + ANN 1 + LLM 1", "1 embedding + 1 ANN + 1 LLM call"], ["+ 리랭킹 (top 50–100 크로스인코더, GPU ~100–300ms)", "+ reranking (cross-encoder over top 50–100, ~100–300ms on GPU)"], ["질의 비용 동일, 인덱스 1회 비용", "Same query cost; one-time indexing cost"], ["+ LLM 호출 1 + 검색 N회", "+ 1 LLM call + N searches"], ["+ 채점·라우터 호출", "+ grading / router calls"], ["LLM 호출 다수, 상한 있는 루프, 2–4배", "Many LLM calls, a capped loop, 2–4×"], ["인덱스 구축이 무거움, 전역 질의는 다수 요약에 대한 map-reduce", "Heavy index construction; global queries map-reduce over many summaries"], ["수집 최적화 — 파싱 전에 거르고, 필요한 것만 깊게", "Ingestion optimization — filter before parsing, parse deeply only what is needed"], ["파싱은 수집 단계에서 가장 비싸고 오류가 많은 단계다. 분류와 필터를 파싱", "Parsing is the most expensive, error-prone stage of ingestion. Put classification and filtering"], ["앞에", "before"], ["두고, 질의가 실제로 필요로 하는 페이지만 깊게 파싱한다. 이 페이지의 출발점이 된 링크드인 글의 선택적 파싱 아이디어가 바로 이 원칙이다.", "parsing, and parse deeply only the pages a query actually needs. The selective-parsing idea from the LinkedIn post that seeded this page is exactly this principle."], ["선택적 / 지연 파싱 (Selective · Lazy Parsing)", "Selective / lazy parsing"], ["— 문서를 파싱하기", "— labels every page with a type and routes it"], ["전에", "before"], ["페이지마다 유형 라벨을 붙여 라우팅한다. 원본 파일 그대로, Parse 없이 페이지별", "parsing. It works on the original file as-is, with no Parse step, returning, for each page, a"], ["를 반환. 용도: 파싱 전 페이지 필터(\"Classify는 문서가 파싱되기 전에 필터 역할을 해 시간과 크레딧을 절약\"), 금융 배치(은행 명세서 vs 공과금 고지서 vs 신분증), 법률(표지/약관/서명), 의료(접수/병리/약물 목록) 라우팅과 페이지 유형별 추출 스키마 선택. 마케팅 페이지 기준 Preview 상태 —", ". Uses: pre-parse page filtering (\"Classify acts as a filter before a document is parsed, saving time and credits\"), routing for finance batches (bank statements vs. utility bills vs. ID cards), legal (covers / terms / signatures), and healthcare (intake / pathology / medication lists), plus choosing an extraction schema per page type. Listed as Preview on the marketing page —"], ["벤더 기능이지 공개 표준이 아니다.", "it is a vendor feature, not a public standard."], ["온프레미스 등가물은 소형 비전/분류 모델 또는 Docling 레이아웃 라벨.", "The on-prem equivalent is a small vision/classifier model or Docling layout labels."], ["지연 추출 패턴", "The lazy-extraction pattern"], ["(제품이 아닌 설계 권고) — ① 저렴한 패스: 모든 페이지에 텍스트 레이어 추출 또는 레이아웃 분류. ② 비싼 패스: VLM/LLM 추출, 표 재구성, OCR은 검색 가능하거나 답변을 담을 수 있는 클래스의 페이지에만, 또는 그 페이지를 처음 조회하는 질의 시점에(질의 주도 지연 파싱, 결과는 캐시·인덱싱). Contextual Retrieval과 같은 경제학 — 한 번만, 검색이 바뀌는 곳에만 지불.", "(a design recommendation, not a product) — ① Cheap pass: text-layer extraction or layout classification for every page. ② Expensive pass: VLM/LLM extraction, table reconstruction, and OCR only for pages whose class can be retrieved or can hold an answer — or at query time, when a page is first hit (query-driven lazy parsing; cache and index the result). The same economics as Contextual Retrieval — pay once, only where it changes retrieval."], ["무조건 저장할 것:", "Always store:"], ["문서 ID, 페이지 번호, 바운딩 박스/라인 박스(그라운딩), 출처 경로, 버전/효력 발생일, 테넌트/ACL, 문서 유형, 언어. 페이지+박스 출처가 없으면 §05의 인용은 검증 불가능하다.", "document ID, page number, bounding/line boxes (grounding), source path, version/effective date, tenant/ACL, document type, language. Without page+box provenance, the citations in §05 cannot be verified."], ["레이아웃 파싱 — 파서는 브랜드가 아니라 문서 유형으로 고른다", "Layout parsing — choose the parser by document type, not by brand"], ["PDF는 의미 마크업이 아니라 그리기 명령이다. 순진한 텍스트 추출은 표, 읽기 순서(다단), 머리글/각주, 그림을 깨뜨리고, 그 파손이 그대로 검색 실패(FP1·FP4)가 된다.", "A PDF is drawing commands, not semantic markup. Naive text extraction breaks tables, reading order (multi-column), headers/footnotes, and figures — and that damage becomes retrieval failure (FP1, FP4) verbatim."], ["(IBM Research, MIT) — 레이아웃 모델이 제목/문단/표/그림/수식/코드를 바운딩 박스와 함께 분류, TableFormer가 병합 셀 포함 표 구조 재구성, 읽기 순서 추론,", "(IBM Research, MIT) — a layout model classifies headings/paragraphs/tables/figures/formulas/code with bounding boxes, TableFormer reconstructs table structure including merged cells, reading order is inferred, output is"], [", 완전 로컬 실행.", ", and it runs fully locally."], ["온프레미스 기본 파서 후보.", "The default on-prem parser candidate."], ["2025–26에는 SmolDocling·Granite-Docling-258M 같은 페이지 단위 VLM 경로도 있다", "In 2025–26 there are also per-page VLM paths such as SmolDocling and Granite-Docling-258M"], ["대안", "Alternatives"], ["(2026년 8월 비교 기준", "(per an August 2026 comparison"], [") — 표 정밀도는 Docling 우세(해당 비교에서 TEDS 96.8% 주장 — 독립 벤치마크 아님), MinerU는 과학 문헌·GPU 속도, Marker는 깨끗한 Markdown+LaTeX, Unstructured는 포맷 폭(PDF·Office·이메일 MSG/EML·HTML 60종+). 자체 호스팅이 상용 API보다 98–99% 저렴하다는 주장은 벤더 인접 주장 — 자기 물량으로 검증할 것.", ") — Docling leads on table fidelity (that comparison claims TEDS 96.8% — not an independent benchmark), MinerU on scientific literature and GPU speed, Marker on clean Markdown+LaTeX, Unstructured on format breadth (60+ types: PDF, Office, email MSG/EML, HTML). The claim that self-hosting is 98–99% cheaper than commercial APIs is vendor-adjacent — verify on your own volume."], ["규칙:", "Rule:"], ["파서는 버전 관리한다. 파서 버전을 바꾸면 청크·임베딩·평가 점수가 전부 바뀐다.", "Version your parser. Changing the parser version changes every chunk, embedding, and evaluation score."], ["청킹 전략 — 각각이 중요해지는 조건", "Chunking strategies — when each one matters"], ["전략", "Strategy"], ["질 때", "Loses when"], ["고정 크기 (+오버랩)", "Fixed size (+overlap)"], ["N 토큰/문자마다 절단, 오버랩 10–20%", "Cut every N tokens/characters, 10–20% overlap"], ["균일한 산문의 베이스라인. 의외로 이기기 어렵다 — 여기서 시작", "The baseline for uniform prose. Surprisingly hard to beat — start here"], ["문장·절·표를 단위 중간에서 절단, 구조 문서에서 예산 낭비", "Cuts sentences, clauses, and tables mid-unit; wastes budget on structured documents"], ["재귀 / 구조 인식", "Recursive / structure-aware"], ["구분자 계층(문단→문장→단어). LangChain", "A separator hierarchy (paragraph → sentence → word). LangChain's"], [", 마크다운/HTML/코드 변형", ", with Markdown/HTML/code variants"], ["대부분의 산문·마크다운·코드·HTML 기본값.", "The default for most prose, Markdown, code, and HTML."], ["가장 싼 \"공짜 점심\"", "The cheapest \"free lunch\""], ["구분자 없는 비구조 산문에서는 추가 이득 없음", "No added gain on unstructured prose with no separators"], ["구조 / 계층형", "Structural / hierarchical"], ["제목·섹션·표·목록으로 절단. 부모=메타데이터, 잎=청크. sentence-window / parent-document(작게 검색, 부모 반환)", "Cut on headings, sections, tables, lists. Parent = metadata, leaves = chunks. sentence-window / parent-document (retrieve small, return the parent)"], ["법률·의료·가이드라인·스펙·매뉴얼 — 인용 단위가 토큰 창이 아니라 조항·기준·권고인 경우", "Legal, medical, guidelines, specs, manuals — where the citation unit is a clause, criterion, or recommendation, not a token window"], ["실제 파서가 필요(§레이아웃 파싱). 계층이 시끄러우면 과분절", "Needs a real parser (§ layout parsing). A noisy hierarchy over-segments"], ["의미 (Semantic)", "Semantic"], ["문장마다 임베딩, 인접 문장 유사도가 임계값 아래로 떨어지는 곳에서 절단", "Embed every sentence; cut where adjacent-sentence similarity drops below a threshold"], ["주제 전환이 뚜렷한 긴 산문(서사)", "Long prose with clear topic shifts (narrative)"], ["증거 혼합. 2차 종합 기준 NAACL 2025 Vectara 연구(25개 구성 × 48개 임베더)에서 청킹 구성이 임베더 선택에 필적했고, 한 2026 벤치마크 요약은 의미 청킹 재현율 91.9% vs 재귀 85–89%이나 최종 정확도는 54% vs 69%로", "Evidence mixing. Per a secondary synthesis of the NAACL 2025 Vectara study (25 configurations × 48 embedders), chunking configuration rivaled embedder choice; one 2026 benchmark summary reports semantic chunking recall 91.9% vs. recursive 85–89%, but final accuracy 54% vs. 69% —"], ["낮았다", "lower"], ["— 주제는 순수하지만 답하기엔 너무 작은 조각.", "— topically pure fragments too small to answer from."], ["골든셋에서 측정하기 전까지 실험적으로 취급", "Treat as experimental until measured on a golden set"], ["2차 출처·미검증", "Secondary source · unverified"], ["명제 단위 (Dense X)", "Proposition-level (Dense X)"], ["LLM/소형 모델(Propositionizer)이 구절을 원자적·자기완결적 사실 명제로 재작성해 인덱싱, 반환은 부모 구절", "An LLM/small model (a Propositionizer) rewrites passages into atomic, self-contained factual propositions for indexing; retrieval returns the parent passage"], ["사실형 QA, 위키피디아형 코퍼스, 컴플라이언스·법률 — 정확한 사실이 구절에 묻히지 않고 top-k에 표면화. 논문: 개방 도메인 QA에서 구절·문장 검색을 상회", "Factoid QA, Wikipedia-like corpora, compliance/legal — exact facts surface in top-k instead of being buried in passages. The paper beats passage- and sentence-level retrieval on open-domain QA"], ["서사·종합 질의, 작은 코퍼스, 빠듯한 예산. 위키피디아 규모에서 인덱스 ~40–100배 증가(2차 종합). 명제는 담화 맥락을 잃음", "Narrative/synthesis queries, small corpora, tight budgets. At Wikipedia scale the index grows ~40–100× (secondary synthesis). Propositions lose discourse context"], ["긴 컨텍스트 임베더로 문서", "First embed the document"], ["전체", "in full"], ["를 먼저 임베딩한 뒤 청크 경계별로 토큰 임베딩을 평균 풀링. 추가 학습 불필요", "with a long-context embedder, then mean-pool the token embeddings at each chunk boundary. No additional training needed"], ["청크 간 참조·대명사가 많은 긴 문서(법률, 긴 기사). BGE-M3(8192 토큰)가 해당", "Long documents dense with cross-chunk references and pronouns (legal, long articles). BGE-M3 (8,192 tokens) qualifies"], ["~512 토큰 미만 문서·짧은 독립 스니펫에는 무효(no-op). 경계 단서는 여전히 필요", "A no-op on documents under ~512 tokens or short standalone snippets. Boundary cues are still required"], ["§02 — LLM이 쓴 50–100 토큰 맥락을 청크마다 앞에 붙임", "§02 — prepend 50–100 tokens of LLM-written context to every chunk"], ["청크 정체성이 실패 원인인 고가치 코퍼스. 하이브리드+리랭킹과 누적됨", "High-value corpora where chunk identity is the failure cause. Stacks with hybrid + reranking"], ["저가치·고회전 코퍼스, 재인덱싱 비용", "Low-value / high-churn corpora; re-indexing cost"], ["실무 기본값 (벤치마크가 아닌 실무 합의)", "Practice default (field consensus, not a benchmark)"], ["재귀 청킹 256–512 토큰, 오버랩 10–20%. 정밀 검색과 생성 컨텍스트 충분성이 충돌하면 small-to-big(작게 검색, 부모/창 반환). 청크 크기는 직관이 아니라 골든셋의 Recall@k / RAGAS context recall로 조정한다. Vectara NAACL 2025 연구(2차 보고 기준)에서는", "Recursive chunking at 256–512 tokens with 10–20% overlap. When precise retrieval and sufficient generation context conflict, go small-to-big (retrieve small, return the parent/window). Tune chunk size with golden-set Recall@k / RAGAS context recall, not intuition. In the Vectara NAACL 2025 study (per secondary reporting),"], ["청킹 구성이 임베딩 모델 선택만큼, 혹은 그 이상으로 검색 품질에 영향", "chunking configuration affected retrieval quality as much as — or more than — embedding model choice"], ["을 줬다 — 평가 시간은 모델 선정만이 아니라 청킹에도 배정할 것.", ". Budget evaluation time for chunking, not just model selection."], ["메타데이터 보강 — 인덱스 시점에 붙이지 않으면 나중에 필터할 수 없다", "Metadata enrichment — what you don't attach at index time, you can't filter on later"], ["청크마다 저장:", "Store per chunk:"], [". 메타데이터가 필터링(§04), 출처·인용(§05), 삭제·재구축을 가능하게 한다. Qdrant에서는 필터 대상 payload 인덱스를 대량 수집", ". Metadata is what makes filtering (§04), provenance/citation (§05), and deletion/rebuilds possible. In Qdrant, payload indexes on filter fields must exist"], ["만들어야 빠르다(§08).", "bulk ingestion, or queries slow down (§08)."], ["검색 최적화 — 깔때기를 측정 가능하게", "Retrieval optimization — make the funnel measurable"], ["확립된 프로덕션 깔때기:", "The established production funnel:"], ["질의 → [메타데이터/ACL 필터 먼저] → 하이브리드(dense+sparse, 각 ~100 prefetch) → RRF/DBSF 융합 → 크로스인코더 리랭킹(50–100) → top 5–20 → 토큰 예산 컨텍스트 → LLM", "Query → [metadata/ACL filter first] → hybrid (dense+sparse, ~100 prefetch each) → RRF/DBSF fusion → cross-encoder reranking (50–100) → top 5–20 → token-budget context → LLM"], ["하이브리드 + RRF", "Hybrid + RRF"], ["dense는 정확한 식별자·코드·희귀어를 놓치고, BM25는 패러프레이즈·동의어를 놓친다. 원점수가 아닌", "Dense misses exact identifiers, code, and rare terms; BM25 misses paraphrases and synonyms. Fuse by"], ["순위", "rank"], ["로 융합한다(코사인 ∈ [−1,1]과 무한대 BM25는 비교 불가). RRF:", ", not raw scores (cosine ∈ [−1,1] and unbounded BM25 are incomparable). RRF:"], [", 고전적 k=60 (Cormack et al. 2009).", ", with the classic k=60 (Cormack et al. 2009)."], ["Qdrant 주의", "Qdrant caution"], ["— Query API(prefetch + 본 쿼리, v1.10+)의 RRF는", "— in the Query API (prefetch + main query, v1.10+), RRF defaults to"], ["기본 k=2, 0-기반 순위", "k=2 with 0-based ranks"], ["다. k는 v1.16부터 설정 가능(", ". k became configurable in v1.16 ("], ["), 가중 RRF는 v1.17부터. k=60을 명시 없이 복사하지 말 것. DBSF(v1.11)는 점수 분포를 정규화 — 원점수 크기를 신뢰할 때 사용. 평가셋이 있으면 train/val로 가중치를 조정하고, 없으면 (1,1)로 둔다. 분산 컬렉션에서 샤드를 가로질러 융합하려면 융합은 prefetch 내부가 아니라", "), and weighted RRF arrived in v1.17. Do not copy k=60 blindly. DBSF (v1.11) normalizes the score distribution — use it when raw score magnitudes are trustworthy. With an eval set, tune weights on train/val; without one, keep (1,1). In a distributed collection, cross-shard fusion requires the fusion to sit not inside the prefetch but in the"], ["본 쿼리", "main query"], ["에 있어야 한다.", "."], ["BGE-M3 하나로 하이브리드 출처 통일:", "One BGE-M3 unifies the hybrid sources:"], ["한 번의 패스로 dense(1024차원) + sparse(학습된 용어 가중치, SPLADE류) + ColBERT식 멀티벡터 반환(§08). Qdrant에 별도 BM25 인덱스나 sparse 모델이 불필요해지는 대신, 서빙할 모델이 하나가 된다.", "A single pass returns dense (1024-dim) + sparse (learned term weights, SPLADE-style) + ColBERT-style multi-vectors (§08). Qdrant then needs no separate BM25 index or sparse model — at the cost of having exactly one model to serve."], ["리랭커", "The reranker"], ["크로스인코더는 (질의, 문서)를 전 층에 걸쳐 함께 읽기 때문에 압축이 없고, bi-encoder 코사인이 가장 약한 1–5위 정밀도를 고친다. 전형적 패턴: top 100 검색 → 리랭킹 → top 10 (Anthropic은 top 150 → top 20 사용).", "A cross-encoder reads (query, document) jointly through every layer — no compression — and fixes precision at ranks 1–5, where bi-encoder cosine is weakest. Typical pattern: retrieve top 100 → rerank → top 10 (Anthropic used top 150 → top 20)."], ["NDCG@10 +5–15 같은 수치는 블로그 수준 보고", "Figures like NDCG@10 +5–15 are blog-level reports"], ["— 인용 가능한 벤치마크가 아니므로 자기 셋에서 측정할 것.", "— not citable benchmarks. Measure on your own set."], ["(~568M, 8192 컨텍스트, MIT)이 BGE-M3의 설계상 짝이다. TEI", "(~568M, 8,192 context, MIT) is BGE-M3's designed partner. Serve it via TEI's"], ["로 서빙(§08). 리랭킹 비용은 후보 수에 비례 — 풀(pool) 크기는 희망이 아니라 지연 예산으로 캡을 건다.", "endpoint (§08). Reranking cost scales with candidate count — cap the pool by your latency budget, not by hope."], ["ColBERT 재채점:", "ColBERT re-scoring:"], ["dense 후보 ~100개를 가져온 뒤 멀티벡터(", "fetch ~100 dense candidates, then re-score them with the multi-vector ("], [")로 재채점하는 다단계 쿼리가 late interaction의 정위치. 재채점 전용 벡터는 HNSW 비활성화(", ") in a multi-stage query — that is late interaction's proper place. For re-scoring-only vectors, disable HNSW ("], ["질의 확장 / HyDE — 쓸 때와 건너뛸 때", "Query expansion / HyDE — when to use it, when to skip it"], ["질의가 짧거나 모호하거나 어긋날 때만 쓴다. 이미 정확한 식별자이거나 잘 구성된 질문이면 건너뛴다. HyDE(§02), multi-query/RAG-Fusion(§02), step-back(질의 추상화), 분해(다중 홉용 하위 질문) 모두 LLM 호출 1회 + 검색 N회를 더하고 모두 이탈할 수 있다 — 변형을 게이트하고, 원 질의를 융합 집합에 유지하고, 융합 뒤에 리랭킹한다(어떤 변형도 검색하지 못한 후보는 리랭커가 복구할 수 없다).", "Use only when the query is short, ambiguous, or mismatched. Skip it when the query is already an exact identifier or a well-formed question. HyDE (§02), multi-query/RAG-Fusion (§02), step-back (query abstraction), and decomposition (sub-questions for multi-hop) each add one LLM call plus N searches, and each can drift — gate the variants, keep the original query in the fusion set, and rerank after fusion (a candidate no variant retrieved cannot be recovered by the reranker)."], ["메타데이터·ACL 필터는 순위를 매기기 전에", "Metadata / ACL filters go before ranking"], ["생성 후가 아니라, 벡터 DB 안에서, 순위 전에 필터한다", "Filter inside the vector DB, before ranking — not after generation"], ["는 HNSW 탐색 중 적용(사전 필터링)되므로, 걸러진 테넌트·ACL 문서는 후보 풀에도, 프롬프트에도, 로그에도 들어가지 않는다. 페이로드:", "is applied during HNSW traversal (pre-filtering), so filtered-out tenant/ACL documents never enter the candidate pool, the prompt, or the logs. Payload:"], ["(키워드 인덱스, 테넌트별 HNSW는", "(keyword index; per-tenant HNSW via"], [", 대형 테넌트는 샤드 키),", ", shard key for large tenants),"], [", 날짜 범위. Qdrant는 인가 시스템이 아니다 — 앱이 매 질의마다 인증된 사용자의 신원·권한에서 필터를 도출해야 하고, 권한이 바뀐 문서의 낡은 ACL 페이로드는 유출 위험이므로 재인덱싱이나 갱신 시 재확인이 필요하다. 의료 도메인의 같은 규칙: \"요청 사용자의 신원으로 질의 시점에 필터링… 넓게 검색한 뒤 가리려(redact) 하면 이미 모델 컨텍스트에 내용이 들어간 뒤다\"", ", date ranges. Qdrant is not an authorization system — the app must derive the filter from the authenticated user's identity and permissions on every query, and stale ACL payloads on documents whose permissions changed are a leak risk, so re-verify them on re-indexing or update. The same rule in healthcare: \"filter at query time under the requesting user's identity… if you retrieve broadly and then try to redact, the content is already in the model's context\""], ["Top-k 조정 — 상수가 아니라 곡선의 무릎(knee)", "Tuning top-k — the knee of the curve, not a constant"], ["top-k는 재현율/정밀도/토큰 예산의 트레이드오프이며 골든셋에서 조정한다. k가 커지면 Recall@k는 오르지만 노이즈·비용·\"lost in the middle\" 열화가 붙는다. Anthropic이 top-20이 top-10/5보다 좋았다고 한 것은 리랭킹이 있는", "Top-k trades off recall, precision, and token budget, and is tuned on the golden set. As k grows, Recall@k rises but noise, cost, and \"lost in the middle\" degradation attach. Anthropic's finding that top-20 beat top-10/5 was a result of"], ["그들 셋업", "their setup"], ["의 결과로, 이전되지 않는다. 절차: 검색 k(20/50/100) × 리랭킹 후 k(5/10/20)를 스윕해 Recall@k, context precision, faithfulness, 질의당 토큰을 그리고 최대값이 아닌 무릎을 고른다.", "with reranking, and does not transfer. Procedure: sweep retrieval k (20/50/100) × post-rerank k (5/10/20), plot Recall@k, context precision, faithfulness, and tokens per query, and pick the knee — not the maximum."], ["컨텍스트 압축 / 토큰 예산", "Context compression / token budget"], ["긴 컨텍스트가 좋은 컨텍스트는 아니다. Liu et al. 2023(\"Lost in the Middle\", TACL): 다중 문서 QA에서 관련 문서가 처음/끝에 있을 때 정확도가 가장 높고 중간에서 유의하게 떨어졌으며, 답변 품질은 검색 재현율보다 훨씬 먼저 포화됐다. 완화책은 안전한 순서대로:", "Long context is not good context. Liu et al. 2023 (\"Lost in the Middle,\" TACL): in multi-document QA, accuracy was highest when the relevant document sat at the beginning or end and dropped significantly in the middle, and answer quality saturated long before retrieval recall did. Mitigations, in safe order:"], ["선택 먼저", "Select first"], ["— 무관한 문서 전체를 버린다(검색+리랭킹). 가장 싸고 가장 충실한 압축.", "— drop wholly irrelevant documents (retrieval + reranking). The cheapest and most faithful compression."], ["순서", "Order"], ["— 최상의 근거를 프롬프트 처음/끝에 배치(bookending).", "— place the best evidence at the start and end of the prompt (bookending)."], ["요약/추출", "Summarize / extract"], ["— RECOMP식 학습형 압축기, LongLLMLingua(질문 인식). LlamaIndex 블로그는 토큰 ¼로 정확도 최대 +21.4% 주장", "— trained compressors in the RECOMP style, LongLLMLingua (question-aware). A LlamaIndex blog claims up to +21.4% accuracy at ¼ the tokens"], ["2차 출처 — 자기 데이터로 검증", "Secondary source — verify on your own data"], ["토큰 가지치기", "Token pruning"], ["— LLMLingua/Selective Context(소형 모델 퍼플렉시티 가지치기). 희귀하지만 핵심인 용어를 버릴 위험 — 질문 인식 변형이 안전.", "— LLMLingua / Selective Context (perplexity pruning with a small model). Risk: dropping rare but critical terms — the question-aware variants are safer."], ["예산을 명시", "State the budget explicitly"], [". 질의 유형별 하드 예산(사실 조회: 작게, 종합: 크게)을 프롬프트가 아닌 코드로 강제.", ". Enforce hard per-query-type budgets (fact lookup: small; synthesis: large) in code, not in the prompt."], ["압축률은 과제별로 조정해야 한다 — 과하면 의미가 파괴되고 답이 뒤집힌다 (Manning,", "Compression ratios must be tuned per task — too much destroys meaning and flips answers (Manning,"], ["평가 주도 조정 (AutoRAG식)", "Evaluation-driven tuning (the AutoRAG way)"], ["— QA 데이터셋(", "— given a QA dataset ("], [") + 코퍼스(", ") and a corpus ("], [")를 주고 YAML로 모듈 라인을 선언하면 조합을 검색·생성 지표로 평가해 최적 파이프라인을 찾는 RAG AutoML.", "), you declare module lines in YAML and it evaluates combinations on retrieval and generation metrics to find the best pipeline — RAG AutoML."], ["도구는 QA 셋만큼만 좋다", "The tool is only as good as its QA set"], ["— 코퍼스에서 합성한 QA는 성능을 과대평가하고 실제 사용자 표현·모호함·답할 수 없는 질문을 과소대표한다. AutoRAG 없는 최소 버전: 버전 관리되는 YAML 설정 + 동결된 골든셋 + 청크 크기·k·융합 가중치·리랭킹 깊이를 스윕하며 지표와 비용/지연을 기록하는 스크립트. 검색기·청킹·임베딩이 바뀔 때마다 재실행한다.", "— QA synthesized from the corpus overestimates performance and under-represents real user phrasing, ambiguity, and unanswerable questions. The minimum version without AutoRAG: a version-controlled YAML config + a frozen golden set + a script that sweeps chunk size, k, fusion weights, and reranking depth while recording metrics and cost/latency. Re-run it whenever the retriever, chunking, or embedding changes."], ["생성 최적화 — 인용, 거부, 검증", "Generation optimization — citation, refusal, verification"], ["인용 기반 생성 (Citation-grounded)", "Citation-grounded generation"], ["프롬프트 계약:", "Prompt contract:"], ["제공된 구절만으로 답하고, 모든 사실 주장에 청크 ID(문서+페이지+청크) 인용을 붙이며, 인용할 수 없는 주장은 하지 않는다.", "Answer only from the provided passages, attach a chunk-ID citation (document + page + chunk) to every factual claim, and make no claim you cannot cite."], ["코드로 검증", "Verify in code"], ["한다 — 인용된 ID가 전부 검색 집합에 존재해야 하고, 조작된 인용이 있는 답은 제거/거부한다.", "— every cited ID must exist in the retrieved set, and answers containing fabricated citations are dropped or refused."], ["인용 단위는 도메인마다 다르다:", "Citation granularity differs by domain:"], ["임상·법률에서는 문단 단위 인용으로 부족하다 — 검증하려면 문장 단위 출처에 PMID/발행 연도/효력 발생일이 필요하다", "In clinical and legal work, paragraph-level citation is not enough — verification needs sentence-level provenance with a PMID / publication year / effective date"], [". 수집 시점에 페이지+bbox를 저장(§03)해야 인용이 청크가 아니라", ". Store page+bbox at ingestion (§03) so a citation can point to a"], ["위치", "location"], ["를 가리킬 수 있다.", ", not just a chunk."], ["근거 우선 시스템 프롬프트 패턴:", "Evidence-first system-prompt pattern:"], ["제공된 근거를 1차 진실로 취급, 무관한 검색 자료는 무시, 인용을 절대 조작하지 않음, 문서가 충돌하면 조용히 고르지 말고 충돌을 표면화", "Treat the provided evidence as the primary truth, ignore irrelevant retrieved material, never fabricate citations, and when documents conflict, surface the conflict instead of silently picking one"], ["2차 출처 — RAG 특화 모델 카드 사례", "Secondary source — example from a RAG-specialized model card"], ["검증 층:", "Verification layer:"], ["생성 후 근거성 검사 — 답을 원자적 주장으로 분해해 각 주장을 검색 근거와 대조(임베딩 유사도, NLI 함의, 소형 검증 LLM). 검사자가 해결자의 답을 보면 그 오류를 재생산할 수 있어(확증 편향) MARCH 프레임워크(ACL 2026)는 검사자를 격리한다 —", "Post-generation groundedness checks — decompose the answer into atomic claims and check each against the retrieved evidence (embedding similarity, NLI entailment, a small verifier LLM). A checker that sees the solver's answer can reproduce its errors (confirmation bias), so the MARCH framework (ACL 2026) isolates the checker —"], ["실험적, 프로덕션 기본값 아님", "experimental, not a production default"], [". 더 싼 프로덕션 패턴: 주장→근거 함의 검사(소형 모델) + 인용 커버리지 게이트.", ". The cheaper production pattern: claim→evidence entailment checks (small model) + a citation-coverage gate."], ["근거 없을 때 거부 — 실패가 아니라 가치 있는 출력", "Refusing when there is no evidence — a valuable output, not a failure"], ["거부는", "Refusal is decided at"], ["네 지점", "four points"], ["에서 결정한다: ① 검색 — 관련도 임계값을 넘는 구절이 없음. ② 생성 — 근거가 질문에 불충분. ③ 접근 — 관련 구절은 있으나 사용자에게 권한 없음(존재 자체를 누설하지 않고 거부). ④ 범위 — 도메인 밖 질의.", ": ① Retrieval — no passage clears the relevance threshold. ② Generation — the evidence is insufficient for the question. ③ Access — relevant passages exist but the user lacks permission (refuse without leaking their existence). ④ Scope — the query is out of domain."], ["근거 충분성 점수로 답/거부를 형식화한 PAGE-RAG(책 길이 데이터셋에서 답할 수 없는 질문 24/24를 정확히 거부, 제약 제거 시 4/24 — 논문 주장", "PAGE-RAG, which formalizes answer/refusal with an evidence-sufficiency score (on a book-length dataset it correctly refused 24/24 unanswerable questions, vs. 4/24 with the constraint removed — paper claim"], ["), 검증 가능한 보상으로 거부를 학습한 Ground-GRPO(arXiv:2506.15522) 등이 방향을 보여준다.", "), and Ground-GRPO (arXiv:2506.15522), which trains refusal with verifiable rewards, show the direction."], ["프롬프트만으로는 거부가 취약하다", "Refusal by prompt alone is fragile"], ["— 지시 튜닝 모델은 \"명시된 답을 놓치거나, 잘못 인용하거나, 근거가 있는데 거부하는\" 실패를 곧잘 한다(Ground-GRPO 초록). 거부는 검색 점수 임계값 + 검증 게이트로 뒷받침하고, 골든셋의", "— instruction-tuned models readily fail by \"missing a stated answer, citing wrongly, or refusing despite having evidence\" (Ground-GRPO abstract). Back refusal with retrieval-score thresholds + a verification gate, and test it on the golden set's"], ["답할 수 없는 질문 슬라이스", "unanswerable-question slice"], ["로 테스트한다(§06).", " (§06)."], ["프롬프트 템플릿 · 모델 크기 · Thinking 모드", "Prompt templates · model size · thinking mode"], ["템플릿:", "Templates:"], ["질의 유형마다 하나씩, 버전 관리. 자리: 시스템 규칙(근거/거부), 근거 블록(", "One per query type, version-controlled. Slots: system rules (evidence/refusal), an evidence block ("], ["라벨), 질문, 요구 출력 형태(짧은 답/목록/표/종합). 지시는 그대로 두고 압축은", "labels), the question, and the required output shape (short answer / list / table / synthesis). Leave the instructions alone; compress only the"], ["데이터", "data"], ["에만(§04).", " (§04)."], ["작은 모델 vs 큰 모델:", "Small vs. large models:"], ["큰 모델은 복잡한 추론·지시 따르기·긴 컨텍스트에 강하지만 70B는 7B 대비 연산 ~10배, 토큰 생성도 수 배 느리다. 작은 모델은 싸고 빠르고 단일 GPU에 들어가며 LoRA 파인튜닝이 가능하다. 좁은 도메인에서는", "Large models are strong at complex reasoning, instruction following, and long context, but a 70B costs ~10× the compute of a 7B and generates tokens several times slower. Small models are cheap, fast, fit on a single GPU, and can be LoRA fine-tuned. In narrow domains,"], ["검색 좋은 작은 모델이 컨텍스트 없는 큰 모델을 자주 이긴다", "a small model with good retrieval often beats a large model with no context"], ["— 근거 있는 QA에서는 모델 크기보다 검색 품질이 지배적이다(여러 실무 출처. 흔히 인용되는 \"7B+RAG 85% vs 175B 무RAG 60%\" 같은 수치는 일화이지 벤치마크가 아니다 — 측정값으로 인용 금지).", "— in grounded QA, retrieval quality dominates model size (multiple practitioner sources. Commonly quoted figures like \"7B+RAG 85% vs. 175B no-RAG 60%\" are anecdotes, not benchmarks — never cite them as measurements)."], ["이 스택의 라우팅:", "Routing on this stack:"], ["Qwen3-32B가 중간 길이다 — 종합·다중 홉에 충분히 크고 한 노드 TP=2에 들어간다(§08). 사실 조회는 32B non-thinking, 다중 홉·종합·에이전트 단계는 thinking, 라우팅·채점·질의 재작성·검증 같은 지연 민감 호출은 소형 모델(예: Qwen3-8B). 소형 모델의 신뢰도/검증이 실패할 때만 큰 모델로 에스컬레이션.", "Qwen3-32B is the middle path — large enough for synthesis and multi-hop, and it fits one node at TP=2 (§08). Fact lookups use 32B non-thinking; multi-hop, synthesis, and agent steps use thinking; latency-sensitive calls such as routing, grading, query rewriting, and verification use a small model (e.g., Qwen3-8B). Escalate to the large model only when the small model's confidence/verification fails."], ["(vLLM 레시피", "(vLLM recipe"], ["): 켤 때 — 다단계 추론, 모호·불완전 정보, 계획/에이전트 조율, LLM-as-judge, 코드/수학. 끌 때 — 사실 조회, 제공된 구절 요약, 잡담, 지연 민감 경로 전(全). 샘플링: thinking", "): ON for multi-step reasoning, ambiguous/incomplete information, planning and agent coordination, LLM-as-judge, code/math. OFF for fact lookups, summarizing provided passages, chit-chat, and all latency-sensitive paths. Sampling: thinking"], [". Thinking 토큰은 시간과 KV 캐시를 먹는다 — 예산을 잡고,", ". Thinking tokens consume time and KV cache — budget them, strip"], ["를 사용자 답변에서 제거하고, thinking 내용이 근거에 없는 인용을 누설하지 않게 한다.", "from user-facing answers, and keep thinking content from leaking citations that are not in the evidence."], ["자기 일관성 / 검증", "Self-consistency / verification"], ["temperature > 0으로 N개 답을 샘플링해 다수결/의미적 일관성이 가장 높은 답을 택한다. 불일치는 더 유창한 샘플을 고르라는 신호가 아니라", "Sample N answers at temperature > 0 and take the majority / most semantically consistent one. Disagreement is not a signal to pick the most fluent sample — it is a signal to"], ["기권하거나 에스컬레이션하라는 신호", "abstain or escalate"], ["다. 비용이 N배이므로 고위험·저물량 질의(법률·의료·CTI)나 오프라인 평가에만 쓴다. 순수 자기 일관성보다", ". Cost scales N×, so use it only for high-risk, low-volume queries (legal, medical, CTI) or offline evaluation. Prefer a"], ["검증자", "verifier"], ["(주장 단위 근거 검사)를 우선한다 — 검색이 틀리면 모델은 일관되게 틀릴 수 있다. Chain-of-verification(생성 → 검증 질문 초안 → 근거만으로 답변 → 수정)은 더 강하지만 아직 실험적인 변형이다.", "(per-claim evidence checks) over pure self-consistency — when retrieval is wrong, the model can be consistently wrong. Chain-of-verification (generate → draft verification questions → answer from evidence only → revise) is stronger but still an experimental variant."], ["평가 — 골든셋 없이는 조정도 없다", "Evaluation — no golden set, no tuning"], ["RAGAS 지표 (Es et al., EACL 2024)", "RAGAS metrics (Es et al., EACL 2024)"], ["LLM-as-judge 프레임워크. 네 지표가 서로 다른 부품을 진단한다. 점수는 심판 모델의 추정치이지 정답이 아니며, 심판이 바뀌면 드리프트한다 —", "An LLM-as-judge framework. The four metrics diagnose different components. Scores are estimates by a judge model, not ground truth, and they drift when the judge changes —"], ["심판 모델+버전을 고정", "pin the judge model + version"], ["하고 온프레미스에서는 로컬 심판(예: Qwen3-32B)을 둔다. 가이드에 나오는 임계값(faithfulness >0.80, answer relevancy >0.85, context precision >0.75, context recall >0.80)은 실무 제안이지 표준이 아니다", ", and on-premises use a local judge (e.g., Qwen3-32B). The thresholds in guides (faithfulness >0.80, answer relevancy >0.85, context precision >0.75, context recall >0.80) are practitioner suggestions, not standards"], ["지표", "Metric"], ["정의", "Definition"], ["참조 필요", "Reference needed"], ["진단 대상", "Diagnoses"], ["답변에서 근거가 뒷받침하는 주장 ÷ 전체 주장", "Claims in the answer supported by evidence ÷ all claims"], ["불필요", "Not needed"], ["생성기의 근거성", "Generator groundedness"], ["원 질문과, 답변에서 생성한 질문들(기본 3개)의 평균 코사인 유사도", "Mean cosine similarity between the original question and questions generated from the answer (3 by default)"], ["생성기의 관련성", "Generator relevance"], ["관련 청크가 무관한 청크보다 위에 랭크되는 정도(관련도로 가중한 precision@k)", "How far relevant chunks rank above irrelevant ones (relevance-weighted precision@k)"], ["선택(참조 또는 응답)", "Optional (reference or response)"], ["검색기의 랭킹", "Retriever ranking"], ["검색된 컨텍스트에서 발견된 참조 주장 ÷ 전체 참조 주장", "Reference claims found in the retrieved context ÷ all reference claims"], ["필요", "Required"], ["검색기의 커버리지", "Retriever coverage"], ["진단 패턴:", "Diagnostic patterns:"], ["faithfulness 높음 + context recall 낮음 = 근거는 있으나 불완전(검색이 근거를 놓침). context precision 높음 + faithfulness 낮음 = 검색은 좋은데 생성이 근거를 벗어남.", "High faithfulness + low context recall = evidence exists but is incomplete (retrieval missed evidence). High context precision + low faithfulness = retrieval is good but generation strays from the evidence."], ["Recall@k와 랭킹 지표", "Recall@k and ranking metrics"], ["라벨된 관련도가 있으면(어떤 청크가 어떤 질문에 답하는지) RAGAS와 함께 Recall@k / nDCG@k / MRR을 쓴다. Recall@20은 Anthropic의 대표 지표(1 − Recall@20 = 검색 실패율). 하나의 문서가 답이면 MRR, 관련도가 단계형이면 nDCG@k.", "When labeled relevance exists (which chunk answers which question), use Recall@k / nDCG@k / MRR alongside RAGAS. Recall@20 is Anthropic's headline metric (1 − Recall@20 = retrieval failure rate). Use MRR when a single document is the answer, nDCG@k when relevance is graded."], ["k를 항상 함께 보고한다", "Always report k together with the metric"], ["— Recall@5와 Recall@100은 비교할 수 없다.", "— Recall@5 and Recall@100 are not comparable."], ["종단간 골든셋", "The end-to-end golden set"], ["실제 사용자 질문 + 프로덕션 실패", "Build it from real user questions + production failures"], ["에서 구축하고, 질의 유형(§09)과 도메인으로 층화한다. 항목: 질문, 기대 답/핵심 주장, 골드 청크 ID, 그리고 명시적인", ", stratified by query type (§09) and domain. Each item: the question, the expected answer/key claims, gold chunk IDs, and an explicit"], ["답할 수 없는 슬라이스", "unanswerable slice"], ["(거부 테스트).", "(refusal test)."], ["같은 질문의 패러프레이즈(검색 견고성)와 적대적 사례(비슷하지만 틀린 문서, 충돌하는 출처, 낡은 버전 vs 현행 버전)를 포함한다.", "Include paraphrases of the same question (retrieval robustness) and adversarial cases (similar-but-wrong documents, conflicting sources, stale vs. current versions)."], ["코퍼스 합성 QA는 부트스트랩일 뿐 대체재가 아니다 — 재현율을 과대평가하고 실제 표현을 놓친다.", "Corpus-synthesized QA is a bootstrap, not a substitute — it overestimates recall and misses real phrasing."], ["셋을 동결·버전 관리하고, 파이프라인이 바뀔 때마다 재실행하며, 지표와 함께 질의당 비용/지연을 추적한다. Agentic RAG는 최종 답뿐 아니라 에이전트의 결정(검색 선택, 도구 선택, 다중 홉 완결성)도 채점한다.", "Freeze and version the set, re-run it on every pipeline change, and track cost/latency per query alongside the metrics. For Agentic RAG, grade the agent's decisions too (retrieval choices, tool choices, multi-hop completeness), not just the final answer."], ["실패 모드 분류 — Barnett et al. 7개 실패 지점 (CAIN 2024, arXiv:2401.05856)", "Failure-mode taxonomy — Barnett et al.'s seven failure points (CAIN 2024, arXiv:2401.05856)"], ["실제 RAG 시스템 3종(연구·교육·생의학 QA) 연구. FP1–3은 검색 문제, FP4–7은 생성 문제 — 따로 진단한다. 저자들의 교훈: 검증은 운영 중에야 비로소 가능하고, 견고성은 첫날 설계가 아니라 시간에 걸쳐 쌓인다. 즉 완벽한 설정이 아니라 로깅·트리아지와 함께 출시한다.", "A study of three real RAG systems (research, education, biomedical QA). FP1–3 are retrieval problems, FP4–7 generation problems — diagnose them separately. The authors' lesson: validation only becomes possible in operation, and robustness accrues over time rather than being designed on day one. In other words, ship with logging and triage, not with a perfect configuration."], ["FP1 · 검색", "FP1 · RETRIEVAL"], ["FP2 · 검색", "FP2 · RETRIEVAL"], ["FP3 · 검색", "FP3 · RETRIEVAL"], ["FP4 · 생성", "FP4 · GENERATION"], ["FP5 · 생성", "FP5 · GENERATION"], ["FP6 · 생성", "FP6 · GENERATION"], ["FP7 · 생성", "FP7 · GENERATION"], ["콘텐츠 부재 (Missing content)", "Missing content"], ["답이 코퍼스에 없는데 시스템이 답해버림 → 거부(§05), 코퍼스 공백 로깅", "The answer is not in the corpus, yet the system answers → refusal (§05), log corpus gaps"], ["상위 랭크 누락 (Missed top-ranked)", "Missed top-ranked documents"], ["답은 있으나 top-k 아래 → 하이브리드, 후보 풀 확대, 리랭킹, k 상향", "The answer exists but sits below top-k → hybrid, larger candidate pool, reranking, raise k"], ["컨텍스트 탈락 (Not in context)", "Not in context"], ["검색됐으나 컨텍스트 통합 과정에서 탈락 → 토큰 예산·순서·압축(§04)", "Retrieved but dropped during context assembly → token budget, ordering, compression (§04)"], ["추출 실패 (Not extracted)", "Not extracted"], ["컨텍스트에 있는데 모델이 못 뽑음 — 노이즈/충돌, \"lost in the middle\" → 청크를 적게·잘 배치, 검증", "Present in context but the model fails to extract it — noise/conflict, \"lost in the middle\" → fewer, better-placed chunks; verification"], ["형식 오류 (Wrong format)", "Wrong format"], ["요청한 표/목록/형식을 무시 → 구조화 출력·템플릿(§05)", "Ignores the requested table/list/format → structured output, templates (§05)"], ["구체성 오류 (Incorrect specificity)", "Incorrect specificity"], ["너무 일반적이거나 너무 구체적 → 프롬프트 + 질의 유형 라우팅", "Too general or too specific → prompt + query-type routing"], ["불완전 (Incomplete)", "Incomplete"], ["맞지만 가용한 정보를 빠뜨림 → 문서별 분해, 종합 경로", "Correct but omits available information → per-document decomposition, synthesis path"], ["확장 · 2026", "EXTENSION · 2026"], ["33개 실패 모드 / 16개 오류 유형", "33 failure modes / 16 error types"], ["Garani(TrustNLP 2026): 7개 단계 33개 모드. Leung et al.(EACL 2026): 16개 오류 유형, DragonBall-EN 오류율 27%. 설계 리뷰용 지도로 쓰되 정착된 과학으로 취급하지 말 것", "Garani (TrustNLP 2026): 33 modes across 7 stages. Leung et al. (EACL 2026): 16 error types, 27% error rate on DragonBall-EN. Use as a map for design reviews, not as settled science"], ["2차 요약", "Secondary summary"], ["도메인별 맞춤 설계", "Per-domain custom design"], ["여섯 도메인이 같은 뼈대(코퍼스 특성 → 청킹 → 검색 → 리랭킹 → 생성/인용 → 보안 → 평가 중점)를 따른다. 도메인을 고르면 그 도메인의 설계가 아래에 펼쳐진다. 출처가 인용한 특성에서 도출한 설계 추론은 [추론]으로 표시했다.", "All six domains follow the same skeleton (corpus traits → chunking → retrieval → reranking → generation/citation → security → evaluation focus). Pick a domain and its design unfolds below. Design inferences drawn from cited traits are marked [inference]."], ["온프레미스 스택 — Qdrant · BGE-M3 · Qwen3-32B", "The on-premises stack — Qdrant · BGE-M3 · Qwen3-32B"], ["이 조합은 정합성이 검증된 구성이다: BGE-M3의 세 가지 출력이 Qdrant의 세 가지 named vector와 정확히 대응하고, 리랭커는 같은 계열이며, TEI가 비생성 모델 둘을 같은 운영 패턴으로 서빙하고, vLLM이 OpenAI 호환 API로 생성 모델을 서빙한다. 전부 Apache/MIT 오픈 웨이트로 외부 API 호출 없이 클러스터 안에서 전 루프(로컬 소형 모델의 Contextual Retrieval, 로컬 심판의 RAGAS까지)를 닫을 수 있다. 함정은 아키텍처가 아니라 운영(GPU 메모리, 콜드 스타트, 기본 꺼진 인증, RRF k 기본값, CPU에서 TEI 배치 캡)과 평가(골든셋 없음 = 조정 없음)에 있다.", "This combination is a coherence-verified configuration: BGE-M3's three outputs map exactly onto Qdrant's three named vectors, the reranker is from the same family, TEI serves both non-generative models under one operating pattern, and vLLM serves the generator behind an OpenAI-compatible API. All Apache/MIT open weights, so the full loop (Contextual Retrieval with a local small model, RAGAS with a local judge) can close inside the cluster with no external API calls. The traps are not architectural but operational (GPU memory, cold starts, auth off by default, the RRF k default, TEI batch caps on CPU) and evaluative (no golden set = no tuning)."], ["구성 요소", "Component"], ["역할", "Role"], ["검증된 것", "What is verified"], ["벡터 DB — dense + sparse + 멀티벡터 named vector, 페이로드 필터링, 하이브리드 융합", "Vector DB — dense + sparse + multi-vector named vectors, payload filtering, hybrid fusion"], ["prefetch Query API(v1.10+), RRF/DBSF 융합, 다단계 재채점,", "Prefetch Query API (v1.10+), RRF/DBSF fusion, multi-stage re-scoring,"], ["그룹핑, 최신성 감쇠 공식 쿼리", "grouping, recency-decay formula queries"], [". 멀티테넌시 + 커스텀 샤딩 하이브리드 RAG는 문서화된 LlamaIndex 패턴", ". Multi-tenancy + custom-sharding hybrid RAG is a documented LlamaIndex pattern"], ["임베딩 — 한 번의 패스로 dense 1024차원 + sparse + 멀티벡터, 100개+ 언어, 최대 8192 토큰", "Embeddings — dense 1024-dim + sparse + multi-vector in a single pass, 100+ languages, up to 8,192 tokens"], ["자기 지식 증류, 발표 당시 다국어·교차언어 검색 SOTA. 모델 하나로 셋(dense 임베더 + sparse 모델 + ColBERT 인코더)을 대체. MIT", "Self-knowledge distillation; multilingual and cross-lingual retrieval SOTA at release. One model replaces three (dense embedder + sparse model + ColBERT encoder). MIT"], ["~568M 파라미터, 8192 토큰 컨텍스트, MIT. BGE-M3의 보완재로 설계됨 — \"함께 쓰는 것이 설계된 경로\"", "~568M parameters, 8,192-token context, MIT. Designed as BGE-M3's complement — \"using them together is the designed path\""], ["임베딩 + 리랭커 서빙", "Embedding + reranker serving"], ["Rust 서버, 토큰 기반 동적 배칭, OpenAI 호환", "Rust server, token-based dynamic batching, OpenAI-compatible"], ["+ 네이티브", "+ native"], [". 모델당 컨테이너 1개 — 임베딩용과 리랭크용은 배칭/지연 프로파일이 달라 인스턴스를 분리", ". One container per model — separate the embedding and reranking instances, since their batching/latency profiles differ"], ["생성", "Generation"], ["(레시피, 2026-09-10 갱신) — 하이브리드 thinking/non-thinking, BF16 최고 정확도,", "(recipe, updated 2026-09-10) — hybrid thinking/non-thinking, best accuracy at BF16,"], ["(단일 노드), 요청별 thinking 토글(", "(single node), per-request thinking toggle ("], ["+ reasoning parser), 샘플링 값은 §05 참조. HF 카드: vLLM ≥0.8.5", "+ reasoning parser); sampling values in §05. HF card: vLLM ≥0.8.5"], ["오케스트레이션", "Orchestration"], ["독립 확장 단위로 분리 — 오프라인 수집/임베딩 잡(비동기 큐), Qdrant 앞 무상태 검색 서비스, GPU 노드 풀의 전용 vLLM 서비스. 분당 수백 쿼리 이상이거나 다중 레플리카·롤링 업데이트가 필요할 때만 가치 — 그 아래는 단일 VM + 리버스 프록시가 단순", "Split into independently scaling units — offline ingestion/embedding jobs (async queue), a stateless retrieval service in front of Qdrant, and a dedicated vLLM service on a GPU node pool. Worth it only above hundreds of queries per minute or when you need multiple replicas and rolling updates — below that, a single VM + reverse proxy is simpler"], ["실무 지침", "Practice guidance"], ["알려진 함정 7가지", "Seven known traps"], ["Qdrant는 기본으로 인증이 없다.", "Qdrant has no authentication by default."], ["오픈소스 배포판은 API 키 설정, 사설망 바인딩, TLS, 읽기 전용/컬렉션 범위 자격증명을 6333/6334 노출 전에 갖출 것. 페이로드 인덱스는 대량 수집", "Before exposing 6333/6334, give the open-source deployment an API key, private-network binding, TLS, and read-only / collection-scoped credentials. Create payload indexes"], ["전", "before"], ["생성. 차원/거리는 named vector 생성 시 고정 — 모델 교체는 제자리 교체가 아니라 새 컬렉션 + 재인덱싱이다. RRF 기본 k=2(0-기반) — 명시적으로 설정(§04). prefetch 내부 융합은 샤드별로만 융합된다.", "bulk ingestion. Dimensions and distance are fixed when a named vector is created — swapping models is not an in-place change but a new collection + re-indexing. RRF defaults to k=2 (0-based) — set it explicitly (§04). Fusion inside a prefetch fuses per shard only."], ["BGE-M3는 다국어 우선이다.", "BGE-M3 is multilingual-first."], ["저자들이 단국어 능력은 \"단일 언어 전용으로 설계된 모델을 넘지 못할 수 있다\"고 명시(HF 카드). 영어 전용 코퍼스면 강한 영어 전용 임베더와 골든셋에서 벤치마크한 뒤 확정할 것.", "The authors state that its single-language ability \"may not exceed models designed exclusively for a single language\" (HF card). For an English-only corpus, benchmark it against a strong English-only embedder on the golden set before committing."], ["TEI 리랭커 CPU 배치 캡.", "The TEI reranker CPU batch cap."], ["업스트림 bge-reranker-v2-m3에 ONNX 파일이 없어 TEI Candle 백엔드가 리랭크 배치를 4로 조용히 캡한다는 커뮤니티 보고 — 동적 배치 축을 가진 커뮤니티 ONNX 익스포트가", "Community reports say that because upstream bge-reranker-v2-m3 ships no ONNX files, TEI's Candle backend silently caps the rerank batch at 4 — a community ONNX export with a dynamic batch axis restores"], ["를 복원", ""], ["커뮤니티 주장 — 배포 TEI 버전에서 검증", "Community claim — verify on your deployed TEI version"], [". GPU에서는 CUDA TEI 이미지 +", ". On GPU, use the CUDA TEI image with"], [", 리랭크는 상위 20–50만(쌍당 선형 비용).", ", and rerank only the top 20–50 (linear cost per pair)."], ["Qwen3-32B 메모리.", "Qwen3-32B memory."], ["BF16 가중치 ~64GB + KV 캐시. TP=2는 GPU 2장(또는 양자화 시 80GB급 1장 — AWQ-INT4 가중치 ~19GB, 실무 노트).", "BF16 weights ~64GB + KV cache. TP=2 means 2 GPUs (or a single 80GB-class GPU when quantized — AWQ-INT4 weights ~19GB, practitioner note)."], ["은 0.95+가 아니라 0.85–0.90으로. reasoning 모드의 KV 압박이 더 크다.", "to 0.85–0.90, not 0.95+. Reasoning mode pressures the KV cache harder."], ["컨텍스트 길이 불일치 주의:", "Context-length mismatch warning:"], ["vLLM 레시피는 네이티브 40K, 일부 모델 카드 요약은 32,768 토큰 —", "The vLLM recipe says native 40K; some model-card summaries say 32,768 tokens — set"], ["을 명시하고 긴 컨텍스트 동작을 테스트할 것.", "explicitly and test long-context behavior."], ["Kubernetes 위 vLLM.", "vLLM on Kubernetes."], ["requests=limits로 고정(안 그러면 모델 팟 2개가 GPU 1장에 앉아 OOM). 준비 판정은", "Pin requests=limits (otherwise two model pods land on one GPU and OOM). Readiness is"], ["(모델 로드에 30–90초 — 컨테이너 시작 ≠ 준비). HPA는 CPU가 아니라 GPU 메모리 기준(DCGM/Prometheus/KEDA,", "(model loading takes 30–90s — container start ≠ ready). Scale HPA on GPU memory, not CPU (DCGM/Prometheus/KEDA,"], ["·KV 사용률). vLLM 팟은 0으로 스케일 불가. 수집은 요청 경로 밖에(비동기 큐), vLLM은 CPU 바운드 검색 작업과 분리된 전용 GPU 노드 풀에. 참고: 커뮤니티 ingress-nginx는 2026년 3월 은퇴 — 새 클러스터를 그 위에 짓지 말 것", "and KV utilization). vLLM pods cannot scale to zero. Keep ingestion off the request path (async queue), and put vLLM on a dedicated GPU node pool separate from CPU-bound retrieval work. Note: community ingress-nginx retired in March 2026 — do not build new clusters on it"], ["버전 드리프트는 시스템 리스크다.", "Version drift is a system risk."], ["임베딩 모델·청커·파서·리랭커 버전이 전부 검색 점수를 바꾼다. 버전을 고정하고, 버전별 골든셋 결과를 스냅샷하고, 업그레이드마다 평가를 재실행한다. Qdrant 컬렉션 스키마(차원) 때문에 이는 설정 변경이 아니라 마이그레이션이다.", "Embedding model, chunker, parser, and reranker versions all change retrieval scores. Pin the versions, snapshot golden-set results per version, and re-run evaluation on every upgrade. Because of Qdrant's collection schema (dimensions), this is a migration, not a config change."], ["온프레미스 ≠ 평가 없음.", "On-premises ≠ no evaluation."], ["가장 흔한 온프레미스 실패는 \"데이터가 비공개라서\" 골든셋 없이 출시하는 것. 로컬 심판(Qwen3-32B) + 동결된 골든셋이 호스팅 평가 도구의 온프레미스 대체재다.", "The most common on-prem failure is shipping without a golden set \"because the data is private.\" A local judge (Qwen3-32B) + a frozen golden set is the on-prem substitute for hosted evaluation tooling."], ["의사결정 프레임워크", "Decision framework"], ["변형을 고르기 전에 — 체크리스트", "Before choosing a variant — the checklist"], ["코퍼스 프로파일링 완료:", "Corpus profiling done:"], ["크기, 포맷, 언어, 갱신 빈도, 구조화/비구조화 비율, 식별자 밀도, 버전·개정 규율", "Size, formats, languages, update frequency, structured/unstructured ratio, identifier density, versioning/revision discipline"], ["골든셋 구축:", "Golden set built:"], ["질의 유형별 실제 질문 ≥50개, 골드 청크, 답할 수 없는 슬라이스, 패러프레이즈, 적대적·니어미스 사례. 동결 + 버전 관리", "≥50 real questions per query type, gold chunks, an unanswerable slice, paraphrases, adversarial/near-miss cases. Frozen + version-controlled"], ["베이스라인 측정:", "Baseline measured:"], ["naive RAG(재귀 청킹, dense만, top-k=10, 리랭킹 없음) — Recall@k, RAGAS 4지표, 지연, 질의당 토큰. 모든 업그레이드는 이 기준선을 골든셋에서 이겨야 한다", "Naive RAG (recursive chunking, dense only, top-k=10, no reranking) — Recall@k, the four RAGAS metrics, latency, tokens per query. Every upgrade must beat this baseline on the golden set"], ["실패 트리아지 실행:", "Failure triage run:"], ["베이스라인 실패를 Barnett 7개 지점(§06)으로 분류 — 다음 기술을 고르는 것은 유행이 아니라 실패 클래스다", "Classify baseline failures by Barnett's seven points (§06) — the failure class, not fashion, picks the next technique"], ["보안 모델 정의:", "Security model defined:"], ["테넌트/ACL 필드, 검색 시점 필터 설계, 감사 로깅, 비밀/PII 처리, 웹 폴백 허용 여부(온프레미스는 보통 불가)", "Tenant/ACL fields, retrieval-time filter design, audit logging, secret/PII handling, whether a web fallback is allowed (usually not on-prem)"], ["예산 설정:", "Budgets set:"], ["p95 지연, 질의당 토큰, 인덱스 구축 비용, 재인덱싱 빈도", "p95 latency, tokens per query, index build cost, re-indexing frequency"], ["관측 가능성:", "Observability:"], ["단계별 로깅(질의 → 재작성된 질의들 → 검색 ID+점수 → 리랭킹 ID → 인용 → 거부 플래그) — 실패를 검색 탓인지 생성 탓인지 귀속할 수 있어야 한다", "Per-stage logging (query → rewritten queries → retrieved IDs+scores → reranked IDs → citations → refusal flag) — you must be able to attribute a failure to retrieval or to generation"], ["질의 유형별 결정 도구", "Decision tool by query type"], ["질의 유형을 고르면 권장 경로와 피해야 할 것이 나온다. 어떤 경로를 타든 말단 규칙은 공통이다 — 임계값을 넘는 구절이 없으면", "Pick a query type to see the recommended path and what to avoid. Whatever path you take, the terminal rules are shared — if no passage clears the threshold,"], ["거부", "refuse"], ["하고 코퍼스 공백을 기록하고, 인용 없는 주장은 제거/거부/에스컬레이션하며, 검증 신뢰도가 낮으면 고위험 질의에 한해 자기 일관성(N=3–5) 또는 사람 검토로 보낸다.", ", log the corpus gap, drop/refuse/escalate uncited claims, and when verification confidence is low, send high-risk queries to self-consistency (N=3–5) or human review."], ["도메인별 결정표 (§07 요약)", "Decision table by domain (§07 summary)"], ["도메인", "Domain"], ["기본 변형", "Default variant"], ["실패 시 첫 업그레이드", "First upgrade on failure"], ["기본값으로 쓰지 말 것", "Never the default"], ["첫 업그레이드", "First upgrade"], ["쓰지 말 것", "Never the default"], ["Advanced + 하이브리드 + 최신성 필터", "Advanced + hybrid + recency filter"], ["ATT&CK 위 GraphRAG, 명제 청킹", "GraphRAG over ATT&CK, proposition chunking"], ["웹 폴백 CRAG(온프레미스), naive dense 단독", "Web-fallback CRAG (on-prem), naive dense alone"], ["법률", "Legal"], ["Advanced + 구조 인식 + 버전 필터", "Advanced + structure-aware + version filter"], ["Contextual Retrieval, 명제 청킹", "Contextual Retrieval, proposition chunking"], ["의미 청킹(조항을 쪼갬), 파라메트릭 지식 답변", "Semantic chunking (splits clauses), parametric-knowledge answers"], ["의료", "Healthcare"], ["Advanced + 계층 청킹 + 도메인 임베딩", "Advanced + hierarchical chunking + domain embeddings"], ["동의어 확장, 문장 단위 인용 검증", "Synonym expansion, sentence-level citation verification"], ["고정 크기 청킹, 평가 없는 범용 임베딩", "Fixed-size chunking, general-purpose embeddings without evaluation"], ["기업 혼합 PDF", "Enterprise mixed PDFs"], ["분류 → 분할 → 필드 추출 + 하이브리드", "Classify → split → field extraction + hybrid"], ["스캔용 지연/VLM 파싱, 구조화 출력 검증", "Lazy/VLM parsing for scans, structured-output validation"], ["양식·송장에 산문 전용 청킹", "Prose-only chunking on forms and invoices"], ["Advanced + AST 청킹 + 식별자 BM25", "Advanced + AST chunking + identifier BM25"], ["호출 그래프 검색, 코드 인식 임베더", "Call-graph retrieval, code-aware embedder"], ["코드에 토큰 수 청킹", "Token-count chunking on code"], ["Advanced 텍스트 RAG + 도면 OCR 경로", "Advanced text RAG + a drawing OCR path"], ["IFC GraphRAG(BIM), ColPali 시각 검색", "IFC GraphRAG (BIM), ColPali visual retrieval"], ["도면을 산문으로 취급", "Treating drawings as prose"], ["구축 순서 — 단계마다 골든셋 개선으로 게이트", "Build order — gate each phase on golden-set improvement"], ["PHASE 1 · 수 주", "PHASE 1 · A FEW WEEKS"], ["기본 파이프라인", "The default pipeline"], ["레이아웃 파싱 → 재귀 청킹", "Layout parsing → recursive chunking"], ["BGE-M3 하이브리드 + Qdrant RRF", "BGE-M3 hybrid + Qdrant RRF"], ["BGE 리랭커", "BGE reranker"], ["Qwen3-32B non-thinking, 인용 필수, 거부 임계값", "Qwen3-32B non-thinking, citations required, refusal threshold"], ["골든셋 + RAGAS", "Golden set + RAGAS"], ["PHASE 2 · 측정된 실패에", "PHASE 2 · ON MEASURED FAILURES"], ["실패 클래스별 처방", "Prescriptions by failure class"], ["청크 정체성 실패 → Contextual Retrieval", "Chunk-identity failure → Contextual Retrieval"], ["또는", "or"], ["어휘 실패 → Multi-query / HyDE", "Vocabulary failure → Multi-query / HyDE"], ["랭킹 실패 → 리랭크 풀 확대", "Ranking failure → widen the rerank pool"], ["PHASE 3 · Phase 2로 부족할 때만", "PHASE 3 · ONLY IF PHASE 2 IS NOT ENOUGH"], ["루프와 그래프", "Loops and graphs"], ["라우터 + 상한 있는 Agentic 루프", "Router + capped agentic loop"], ["CRAG식 채점", "CRAG-style grading"], ["종합·전역 질의용 RAPTOR / GraphRAG", "RAPTOR / GraphRAG for synthesis and global queries"], ["출시 규칙", "Ship rule"], ["자기 데이터에서 Recall@k/faithfulness를 움직이지 못하는 기술은, 논문 수치가 아무리 강해도 출시하지 않는다.", "Never ship a technique that does not move Recall@k or faithfulness on your own data, however strong its paper numbers are."], ["미검증 · 열린 질문", "Unverified · open questions"], ["아래는 2026-12-02 리서치에서 1차 출처로 확인하지 못한 항목들이다. 방향성 참고로만 쓰고, 수치로 인용하지 않는다.", "The items below could not be verified against primary sources in the 2026-12-02 research. Use them for direction only; do not cite them as numbers."], ["Vectara NAACL 2025 청킹 연구와 의미 vs 재귀 수치", "The Vectara NAACL 2025 chunking study and its semantic-vs.-recursive figures"], ["(재현율 91.9% / 정확도 54% vs 69%) — 2차 종합에서만 확인, 원논문 미검증.", "(recall 91.9% / accuracy 54% vs. 69%) — seen only in secondary syntheses; the original paper was not verified."], ["하이브리드 +3–7% NDCG, 리랭커 +5–15 NDCG@10", "Hybrid +3–7% NDCG, reranker +5–15 NDCG@10"], ["— 블로그 수준 수치로, 읽은 출처에서 재현된 벤치마크 없음. 로컬에서 측정할 것.", "— blog-level figures with no reproduced benchmark in the sources read. Measure locally."], ["작은 모델 vs 큰 모델 정확도 일화", "Small-vs.-large model accuracy anecdotes"], ["(7B+RAG vs 175B 무RAG 등) — 실무자의 예시 이야기이지 벤치마크가 아니어서 이 문서의 수치에서 제외했다.", "(7B+RAG vs. 175B without RAG, etc.) — practitioner illustrations, not benchmarks; excluded from this document's numbers."], ["LandingAI ADE Classify 가격·요율 제한·온프레미스 제공 여부", "LandingAI ADE Classify pricing, rate limits, and on-prem availability"], ["— API 형태와 Preview 상태만 확인. 가격이나 자체 호스팅 옵션은 미검증. 온프레미스 등가물(로컬 분류기/Docling 레이아웃 라벨)은 설계 추론이다.", "— only the API shape and Preview status were verified. Pricing and self-hosting options are unverified. The on-prem equivalent (a local classifier / Docling layout labels) is a design inference."], ["Qwen3-32B 네이티브 컨텍스트", "Qwen3-32B native context"], ["— vLLM 레시피 40K vs 모델 카드 요약 32,768.", "— vLLM recipe 40K vs. model-card summaries of 32,768. Set"], ["을 명시하고 테스트할 것.", "explicitly and test it."], ["2026 실패 분류 확장", "The 2026 failure-taxonomy extensions"], ["(Garani 33개 모드, Leung 16개 유형/오류율 27%) — 2차 요약으로만 확인, 원논문 미검증.", "(Garani's 33 modes; Leung's 16 types / 27% error rate) — seen only in secondary summaries; originals unverified."], ["이 스택 조합 자체의 벤치마크는 존재하지 않는다.", "No benchmark of this exact stack combination exists."], ["Qdrant + BGE-M3 + bge-reranker-v2-m3 + Qwen3-32B 조합의 종단간 벤치마크는 어떤 출처에서도 찾지 못했다 — 조합의 정당성은 인터페이스 정합성(모델 하나 → Qdrant 벡터 유형 셋, 같은 계열 리랭커)이지 공개된 종단간 측정이 아니다. 이 조합의 수치는 골든셋(§06)으로만 확립할 수 있다.", "No source offered an end-to-end benchmark of Qdrant + BGE-M3 + bge-reranker-v2-m3 + Qwen3-32B — the combination's justification is interface coherence (one model → Qdrant's three vector types, a same-family reranker), not a published end-to-end measurement. Its numbers can only be established with a golden set (§06)."], ["TEI CPU 배치 캡 주장", "The TEI CPU batch-cap claim"], ["은 커뮤니티 ONNX 익스포트 페이지 출처 — 실제 배포 TEI 버전으로 검증할 것.", "comes from a community ONNX export page — verify it against your actually deployed TEI version."], ["법률 도메인의 \"인용 정확도 97%, 조작 인용 0건(4개월)\"", "The legal domain's \"97% citation accuracy, zero fabricated citations (4 months)\""], ["— 벤더 사례연구 주장. 벤치마크로 인용하지 않는다.", "— a vendor case-study claim. Do not cite it as a benchmark."], ["2026-12-02 리서치 기준. \"원문 확인\"은 리서치 브라우저로 직접 읽은 것, 나머지는 검색 인덱스로 확인한 것이다. 이 문서의 모든 수치는 출처가 제시한 값을 그 범위와 함께 인용한 것이며, 지어낸 벤치마크는 없다.", "As of the 2026-12-02 research. \"Verified in source\" means read directly in the research browser; the rest were verified via the search index. Every number in this document quotes a source's value together with its scope; there are no invented benchmarks."], ["분류 · 논문", "Taxonomy · papers"], ["· 원문 확인", "· verified in source"], ["· 원문 확인(초록)", "· verified in source (abstract)"], ["수집 · 검색", "Ingestion · retrieval"], ["생성 · 평가", "Generation · evaluation"], ["Barnett et al., \"Seven Failure Points…\", CAIN 2024, arXiv:2401.05856 — 경유:", "Barnett et al., \"Seven Failure Points…\", CAIN 2024, arXiv:2401.05856 — via:"], ["의료 —", "Healthcare —"], ["임상 RAG 안전성 블로그", "Clinical RAG safety blog"], ["코드 —", "Code —"], ["건설/AEC —", "Construction/AEC —"], ["AEC 데이터·RAG 패턴 서베이 (2026-04-24)", "AEC data · RAG pattern survey (2026-04-24)"], ["vLLM 레시피, Qwen/Qwen3-32B (2026-09-10 갱신) —", "vLLM recipe, Qwen/Qwen3-32B (updated 2026-09-10) —"], ["Qdrant 하이브리드 멀티테넌시 (LlamaIndex) —", "Qdrant hybrid multi-tenancy (LlamaIndex) —"], ["TEI + BGE 리랭커 —", "TEI + BGE reranker —"], ["huggingface.co/newtechstudio (커뮤니티 ONNX)", "huggingface.co/newtechstudio (community ONNX)"], ["RAG 설계 최적화 — 설계 기준 문서 · 리서치 기준일 2026-12-02 · 도메인별 설계는 §07, 질의 유형별 경로는 §09에서 계속 확장한다.", "RAG Design Optimization — design reference · Research date 2026-12-02 · Per-domain designs keep expanding in §07 and per-query-type paths in §09."], ["목차", "Table of contents"], ["기본 RAG 파이프라인: 질의, 메타데이터·ACL 필터, 하이브리드 검색, RRF 융합, 리랭킹, 토큰 예산 컨텍스트, 인용 필수 생성 순", "Default RAG pipeline: query, metadata/ACL filter, hybrid search, RRF fusion, reranking, token-budget context, citation-required generation"], ["비용 순서: Naive, Advanced, Contextual Retrieval, Multi-query/HyDE, CRAG/Adaptive, Agentic, GraphRAG/RAPTOR 순으로 비싸짐", "Cost order, cheapest to most expensive: Naive, Advanced, Contextual Retrieval, Multi-query/HyDE, CRAG/Adaptive, Agentic, GraphRAG/RAPTOR"], ["도메인 선택", "Domain selection"], ["질의 유형 선택", "Query type selection"], ["코퍼스 특성", "Corpus traits"], ["청킹", "Chunking"], ["검색", "Retrieval"], ["리랭킹", "Reranking"], ["생성 · 인용", "Generation · citation"], ["보안", "Security"], ["평가 중점", "Evaluation focus"], ["피할 것:", "Avoid:"], ["사이버보안 / CTI", "Cybersecurity / CTI"], ["빠르게 변한다(신규 CVE·보고서·IOC 매일). 구조화(STIX 2.1, ATT&CK) + 비구조화(CTI 보고서·블로그·티켓) 혼합. 식별자가 중요하다(CVE-2024-…, 해시, IP, 도메인, T1059.001 같은 기법 ID). 출처는 운영상 결정적 — 잘못된 기법 매핑은 대응을 오도한다.", "Changes fast (new CVEs, reports, and IOCs daily). A mix of structured (STIX 2.1, ATT&CK) and unstructured (CTI reports, blogs, tickets). Identifiers matter (CVE-2024-…, hashes, IPs, domains, technique IDs like T1059.001). Provenance is operationally decisive — a wrong technique mapping misleads the response."], ["보고서 섹션 기준 구조 인식 + 기법 설명은 명제 단위. IOC/ID는 원자적으로 — 지표를 청크 경계로 쪼개지 않는다. ATT&CK 기법은 일급 단위(ID + 이름 + 설명 + 완화/탐지)로 인덱싱하고 전술/기법/하위기법 계층을 메타데이터로.", "Structure-aware chunking by report section, with proposition-level chunks for technique descriptions. IOCs/IDs stay atomic — never split an indicator across a chunk boundary. Index ATT&CK techniques as first-class units (ID + name + description + mitigation/detection) with the tactic/technique/sub-technique hierarchy as metadata."], ["하이브리드 필수(dense는 정확한 IOC/ID를, BM25는 패러프레이즈된 TTP 설명을 놓침). 날짜(최신성 감쇠 — Qdrant 공식 쿼리의 published_at에 exp_decay), 출처 신뢰도, 캠페인/위협 행위자로 메타데이터 필터. 다중 홉 질문(기법 → 완화 → 탐지 → 그룹이 쓰는 기법)에는 ATT&CK 위 GraphRAG — ATT&CK는 \"문서가 아니라 그래프\"다.", "Hybrid is mandatory (dense misses exact IOCs/IDs; BM25 misses paraphrased TTP descriptions). Metadata filters on date (recency decay — exp_decay on published_at in Qdrant's formula query), source trust, campaign/threat actor. For multi-hop questions (technique → mitigation → detection → techniques a group uses), GraphRAG over ATT&CK — ATT&CK is \"a graph, not documents.\""], ["상위 50–100에 크로스인코더. 최신성/출처 신뢰도를 두 번째 리랭크 신호로 고려.", "Cross-encoder over the top 50–100. Consider recency / source trust as a second reranking signal."], ["모든 주장에 기법 ID + 출처 보고서 + 날짜 인용. 충돌 표면화(두 보고서의 귀속 판단이 다르면). 다중 홉 귀속에는 thinking ON. 근거가 신뢰도 낮은 단일 출처뿐이면 거부.", "Cite technique ID + source report + date on every claim. Surface conflicts (when two reports attribute differently). Thinking ON for multi-hop attribution. Refuse when the only evidence is a single low-trust source."], ["CTI에는 피해자·민감 데이터가 자주 섞인다 — 테넌트/ACL 필터, 모든 검색 감사 로깅, 기밀 환경에서 웹 폴백 금지(CRAG의 웹 검색은 여기서 부채 — 두 번째 내부 코퍼스로 대체). 민감 보고서의 임베딩은 원본의 취급 요건을 상속한다.", "CTI often mixes in victim and sensitive data — tenant/ACL filters, audit logging of every retrieval, and no web fallback in classified environments (CRAG's web search is a liability here — substitute a second internal corpus). Embeddings of sensitive reports inherit the originals' handling requirements."], ["ATT&CK 매핑 정확도(Hit Rate@5 — Trace2ATT&CK: 로컬 최적 구성 기법 수준 HR@5 66.57%, Atomic Red Team 테스트 347개, RAG가 순수 프롬프팅 대비 최대 +15.44%p · arXiv:2609.12841, 2차 출처). 신규 보고서 수집 시간(최신성 SLA), 귀속 없는 주장에 대한 거부, 출처 완결성(모든 기법 주장이 추적 가능). 증거 노트: Trace2ATT&CK는 간결한 출처/실행 그래프가 원시 텔레메트리를 크게 상회하고, 8B 도메인 특화 모델이 70B+ 범용 모델과 경쟁함을 보였다 — 이 도메인에서는 원시 규모보다 그래프 구조 검색 + 특화가 낫다는 방증.", "ATT&CK mapping accuracy (Hit Rate@5 — Trace2ATT&CK: technique-level HR@5 of 66.57% for the best local configuration, 347 Atomic Red Team tests, RAG up to +15.44%p over prompting alone · arXiv:2609.12841, secondary source). Time-to-ingest for new reports (freshness SLA), refusal on unattributed claims, provenance completeness (every technique claim traceable). Evidence note: Trace2ATT&CK showed concise provenance/execution graphs far outperform raw telemetry, and an 8B domain-specialized model rivaled 70B+ general models — in this domain, graph-structured retrieval + specialization beats raw scale."], ["길고, 계층적이고, 버전이 있다(법령·계약·판례). 정확한 문언이 중요하다. 인용은 \"문서\"가 아니라 조항/섹션/사건에 대한 것이다. 폐기된(superseded) 버전은 위험하다.", "Long, hierarchical, and versioned (statutes, contracts, case law). Exact wording matters. A citation points to a clause/section/case, not to \"a document.\" Superseded versions are dangerous."], ["엄격한 구조 인식 — 조항/섹션을 단위로, 조항은 절대 쪼개지 않는다. Parent-document 검색(조항으로 검색, 섹션을 반환). 표/별표(schedule)는 온전하게 유지.", "Strictly structure-aware — clause/section units, never split a clause. Parent-document retrieval (retrieve by clause, return the section). Keep tables and schedules intact."], ["하이브리드 + Contextual Retrieval(조항은 \"매출 3% 성장\"의 교과서적 사례 — 계약/당사자/날짜 맥락 없이는 무의미). 관할, 문서 유형, 버전/효력 발생일로 순위를 매기기 전에 필터 — 날짜 필터는 선호가 아니라 정확성 필터다.", "Hybrid + Contextual Retrieval (a clause is the textbook \"revenue grew 3%\" case — meaningless without contract/party/date context). Filter by jurisdiction, document type, and version/effective date before ranking — the date filter is a correctness filter, not a preference."], ["크로스인코더. 가능하면 법률 도메인 리랭커/임베더를 고려.", "Cross-encoder. Where possible, consider a legal-domain reranker/embedder."], ["작동 문언(operative language)은 원문 그대로 인용. 조항 + 문서 + 버전 인용. 폐기/기각된 출처는 명시적으로 표시. 코퍼스에 준거 규정이 없으면 거부 — 모델이 파라메트릭 지식으로 법을 \"채우게\" 하지 않는다.", "Quote operative language verbatim. Cite clause + document + version. Flag superseded/overruled sources explicitly. Refuse when the corpus holds no governing provision — never let the model \"fill in\" the law from parametric knowledge."], ["특권(privilege)/기밀 — 사안(matter)/고객별 ACL 필수. 감사 추적. 검색을 통한 사안 간 누출 금지(§04 필터).", "Privilege/confidentiality — per-matter/client ACLs are mandatory. Audit trails. No cross-matter leakage through retrieval (§04 filters)."], ["인용 정확도, 조항 수준 Recall@k, 버전 정확성(현행 버전을 인용했는가), 답할 수 없는 질문에 대한 거부율. (\"인용 정확도 97%, 조작 0건\" 류 수치는 벤더 사례연구 — §10 참조, 벤치마크 아님.)", "Citation accuracy, clause-level Recall@k, version correctness (did it cite the current version?), refusal rate on unanswerable questions. (Figures like \"97% citation accuracy, zero fabrications\" are vendor case studies — see §10, not benchmarks.)"], ["의료 / 임상 가이드라인", "Healthcare / clinical guidelines"], ["조밀하고 계층적이며 법적 결과를 동반한다. 용량은 약물 → 적응증 → 환자군에 속한다 — 그 사슬을 끊으면 품질 저하가 아니라 안전 오류다. 가이드라인은 효력 발생일 기준 버전 관리. 약어·동의어가 만연하다.", "Dense, hierarchical, and legally consequential. A dose belongs to a chain — drug → indication → patient population — and breaking that chain is a safety error, not a quality dip. Guidelines are versioned by effective date. Abbreviations and synonyms are everywhere."], ["계층적 구조 청킹 — 장 → 질환/가이드라인 → 기준/권고를 잎 단위로, 부모 계층은 메타데이터로, 형제 맥락 창은 검색 시점에 비인덱스 접두사로. 기준 경계를 가로지르는 고정 512 토큰 청크는 해당 출처에서 \"구어적 의미의 환각이 아니라 의료 오류\"를 만든다고 지적된다 [2차 출처].", "Hierarchical structural chunking — chapter → condition/guideline → criteria/recommendations as leaf units, the parent hierarchy as metadata, sibling context windows as non-indexed prefixes at retrieval time. A fixed 512-token chunk crossing a criterion boundary is flagged by one source as producing \"not hallucination in the colloquial sense, but medical error\" [secondary source]."], ["하이브리드(BM25는 약물명/용량/코드) + 약어·동의어 질의 확장(큐레이션 맵). 도메인 임베딩(예: BiomedBERT)이 생의학 텍스트에서 범용 인코더를 상회한다는 실무 보고. 가이드라인 버전/효력 발생일과 사용자 역할로 필터.", "Hybrid (BM25 for drug names, doses, codes) + abbreviation/synonym query expansion (a curated map). Practitioner reports say domain embeddings (e.g., BiomedBERT) beat general encoders on biomedical text. Filter by guideline version/effective date and user role."], ["크로스인코더. 근소한 차이의 잘못된 용량이 무답변보다 나쁘므로, 리랭크 깊이가 일반 KB보다 더 중요하다.", "Cross-encoder. Reranking depth matters more than in a general KB — a narrowly wrong dose is worse than no answer."], ["PMID/가이드라인 번호/연도를 갖춘 문장 단위 출처. 모든 용량·금기 주장은 인용. 신뢰도 정량화. 도메인 밖 질의 거부. 결과적 답변에는 사람 개입(human-in-the-loop). 이 도메인에서 환각은 \"허용 가능한 실패 모드가 아니다\".", "Sentence-level provenance with PMID / guideline number / year. Every dose and contraindication claim is cited. Quantified confidence. Refuse out-of-domain queries. Human-in-the-loop for consequential answers. In this domain, hallucination is \"not an acceptable failure mode.\""], ["권한 인식 검색이 가장 결과적인 결정 — 요청 사용자의 신원으로 검색 시점에 필터. 벡터 저장소를 PHI로 취급(암호화, 보존, 감사).", "Permission-aware retrieval is the most consequential decision — filter at query time under the requesting user's identity. Treat the vector store as PHI (encryption, retention, audit)."], ["가이드라인 QA의 faithfulness + context recall(BioRAG 2026 절제 연구: BioASQ-13b에서 하이브리드 변형 faithfulness 0.53 / context recall 0.51 — 이 도메인이 얼마나 어려운지, 왜 임계값을 도메인별로 정해야 하는지 보여주는 낮은 절대값 · 2차 출처). 용량 추출 정확도, 범위 밖 질문 거부, 낡은 가이드라인 인용률.", "Faithfulness + context recall on guideline QA (BioRAG 2026 ablation: on BioASQ-13b, a hybrid variant scored faithfulness 0.53 / context recall 0.51 — low absolute values that show how hard this domain is and why thresholds must be set per domain · secondary source). Dose-extraction accuracy, refusal on out-of-scope questions, stale-guideline citation rate."], ["기업 KB · 혼합 PDF", "Enterprise KB · mixed PDFs"], ["한 파일에 묶음이 섞인다(송장 + 패킹 슬립 + 영수증), 스캔+디지털 혼합, 표/양식, 일관성 없는 명명. 답은 산문이 아니라 문서 유형과 필드 값이다.", "Bundles are mixed inside a single file (invoice + packing slip + receipt), scanned and digital pages are mixed, tables and forms abound, naming is inconsistent. The answer is a document type and field values, not prose."], ["페이지 단위가 먼저 — 분류한 뒤 하위 문서로 분할(LandingAI Classify → Split 패턴, §03). 양식·송장은 필드 단위 추출(타입 스키마 + 값별 bbox 그라운딩). 산문 섹션은 재귀 청킹.", "Page unit first — classify, then split into sub-documents (the LandingAI Classify → Split pattern, §03). Forms and invoices get field-level extraction (a typed schema + per-value bbox grounding). Prose sections get recursive chunking."], ["하이브리드 + 강한 메타데이터 필터(문서 유형, 공급업체, 날짜, 금액 범위, 송장 번호는 벡터 검색이 아닌 정확 필터로). 송장/주문 번호는 BM25/sparse.", "Hybrid + strong metadata filters (document type, vendor, date, amount range; invoice numbers go through exact filters, not vector search). Invoice/order numbers via BM25/sparse."], ["적당한 풀에 크로스인코더. 정확 조회는 결정적 필터 + 단일 청크 답변이 리랭킹을 이기는 경우가 많다.", "Cross-encoder over a modest pool. For exact lookups, a deterministic filter + single-chunk answer often beats reranking."], ["필드별 인용(문서, 페이지, bbox)을 갖춘 구조화 출력(JSON/표). 숫자는 LLM이 다시 타이핑하지 말고 추출 값에서 그대로 복사 — 코드로 추출 필드와 대조 검증한다.", "Structured output (JSON/table) with per-field citations (document, page, bbox). Numbers are copied verbatim from extracted values, never re-typed by the LLM — verify them against the extracted fields in code."], ["재무 문서는 테넌트/고객 범위 — 고객/공급업체별 ACL, 로그의 PII 마스킹.", "Financial documents are tenant/customer-scoped — per-customer/vendor ACLs, PII masking in logs."], ["필드 추출 정확도(답 F1이 아닌 필드별 F1), 문서 유형 분류 정확도, 송장 번호 질의의 종단간 조회 정확도, 문서당 수집 비용(지연 파싱 §03이 가장 크게 보상하는 도메인).", "Field-extraction accuracy (per-field F1, not answer F1), document-type classification accuracy, end-to-end lookup accuracy for invoice-number queries, ingestion cost per document (the domain where lazy parsing, §03, pays back the most)."], ["코드 / 개발자 문서", "Code / developer docs"], ["구조 자체가 의미다(함수 → 클래스 → 모듈 → import → 호출 체인). 산문보다 식별자가 중요하다. 같은 개념이 코드·문서·주석·타입·테스트로 존재한다. 코드는 빠르게 변한다(버전/브랜치가 중요).", "Structure itself is the meaning (function → class → module → import → call chain). Identifiers matter more than prose. The same concept lives in code, docs, comments, types, and tests. Code changes fast (version/branch matters)."], ["AST/tree-sitter 청킹 — 함수/클래스/메서드 단위, 함수를 반으로 쪼개지 않는다. 문서는 마크다운 섹션 단위. 시그니처 + 독스트링 + 파일/행 범위를 메타데이터로. \"인증은 어떻게 동작하나\"류 다중 홉을 위해 호출 관계(누가 누구를 부르는가)를 보조 그래프로 인덱싱.", "AST/tree-sitter chunking — function/class/method units, never split a function in half. Docs chunk by Markdown section. Signatures + docstrings + file/line ranges as metadata. Index call relationships (who calls whom) as an auxiliary graph for multi-hop questions like \"how does authentication work.\""], ["식별자 인식 BM25(camelCase/snake_case를 토큰으로 분할)를 갖춘 하이브리드. 코드 인식 임베더가 있으면 dense에 사용(범용 텍스트 임베더도 \"합리적으로\" 동작, 코드 전용이 더 낫다는 실무 합의). repo/브랜치/버전/언어로 필터.", "Hybrid with identifier-aware BM25 (split camelCase/snake_case into tokens). Use a code-aware embedder for dense when available (general text embedders work \"reasonably\"; code-specific ones are better, per practitioner consensus). Filter by repo/branch/version/language."], ["크로스인코더 — (질의, 함수 + 독스트링)을 함께 채점.", "Cross-encoder — scores (query, function + docstring) jointly."], ["file:line_start–line_end + 함수명으로 인용. 코드는 원문 인용. \"코드가 하는 일\"(근거 있음)과 \"해야 할 일\"(근거 없음 — 거부하거나 제안으로 라벨)을 구분한다.", "Cite file:line_start–line_end + function name. Quote code verbatim. Distinguish \"what the code does\" (grounded) from \"what it should do\" (ungrounded — refuse, or label it a suggestion)."], ["비공개 repo — 테넌트/repo ACL. 코드 속 비밀은 절대 반환 금지(스캔/마스킹). 독점 코드의 임베딩은 repo 접근 제어를 상속한다.", "Private repos — tenant/repo ACLs. Never return secrets found in code (scan/mask). Embeddings of proprietary code inherit the repo's access controls."], ["함수 수준 골드셋의 Recall@k, 인용된 함수가 실제로 그 동작을 구현하는지로 판단하는 답 정확성, 낡음(브랜치 드리프트) 비율.", "Recall@k on a function-level golden set, answer correctness judged by whether the cited function actually implements the behavior, staleness (branch drift) rate."], ["건설 / 현장 문서", "Construction / field documents"], ["스펙, RFI, 제출물(submittal), 검사 보고서, 안전 일지, 도면(CAD/PDF), 사진, 이메일 — 지저분하고 포맷이 섞이고 레거시 스캔이 많다. 답은 종종 단위와 개정이 붙은 숫자다(토크 스펙, 치수, 자재 등급). 개정/버전은 안전상 결정적이다.", "Specs, RFIs, submittals, inspection reports, safety logs, drawings (CAD/PDF), photos, email — messy, mixed-format, with many legacy scans. The answer is often a number with a unit and a revision (torque specs, dimensions, material grades). Revision/version is safety-critical."], ["텍스트 RAG는 스펙 섹션/RFI 단위 청킹(오늘 기준 프로덕션급). 도면은 별도 경로가 필요 — 산문 청킹이 아니라 내비게이션/카운팅용 OCR + 심볼 스포팅. 표/콜아웃은 도면 시트 + 개정과 함께 메타데이터로 유지.", "Text RAG chunks by spec section / RFI unit (production-grade today). Drawings need a separate path — OCR + symbol spotting for navigation/counting, not prose chunking. Keep tables and callouts as metadata together with the drawing sheet + revision."], ["스펙/RFI/제출물은 하이브리드 텍스트 검색. 시트는 도면 인식 검색(OCR 텍스트 + 콜아웃 기하). BIM 요소 단위 Q&A를 위한 IFC GraphRAG(Neo4j + LLM 생성 Cypher)가 부상 중 — 학계 합의 수준, GA 아님 [2차 출처]. 온전한 디지털 시트에는 시각 검색(ColPali: 페이지 이미지를 직접 임베딩, late interaction, OCR 불필요)이 대안.", "Hybrid text retrieval for specs/RFIs/submittals. Drawing-aware retrieval for sheets (OCR text + callout geometry). IFC GraphRAG (Neo4j + LLM-generated Cypher) for BIM element-level Q&A is emerging — academic-consensus level, not GA [secondary source]. For fully digital sheets, visual retrieval (ColPali: embed page images directly, late interaction, no OCR) is an alternative."], ["텍스트는 크로스인코더. 도면은 시트/개정 관련도로 재순위.", "Cross-encoder for text. Re-rank drawings by sheet/revision relevance."], ["스펙 섹션 + 개정 + 시트 번호 인용. 답이 어느 개정에서 왔는지 항상 명시. 더 새 개정이 존재하지만 검색되지 않았으면 표시. 안전 결정적 스펙에서 근거가 모호하면 거부.", "Cite spec section + revision + sheet number. Always state which revision an answer came from. Flag it when a newer revision exists but was not retrieved. Refuse on safety-critical specs when the evidence is ambiguous."], ["프로젝트 기반 ACL(하청업체는 자기 범위만). 안전/사고 데이터 취급.", "Project-based ACLs (subcontractors see only their scope). Handling of safety/incident data."], ["스펙 값 정확도(정확한 숫자 + 단위 + 개정), RFI 해결 정확도, 도면 검색 정확도(카운팅 과제, 예: \"시트 E-201의 GFCI 콘센트 수\"), 개정 정확성 비율.", "Spec-value accuracy (exact number + unit + revision), RFI resolution accuracy, drawing-retrieval accuracy (counting tasks, e.g., \"how many GFCI outlets on sheet E-201\"), revision-correctness rate."], ["잡담 · 일반지식", "Chit-chat · general knowledge"], ["검색 없음 (Adaptive 라우팅)", "No retrieval (adaptive routing)"], ["직접 답변", "Answer directly"], ["복잡도 분류기가 무검색으로 라우팅한다. 단, 라우터 오류는 조용한 실패 — 낮은 신뢰도면 검색 경로로 에스컬레이션하는 폴백이 필요하다.", "A complexity classifier routes it to no retrieval. But router errors are silent failures — you need a fallback that escalates to the retrieval path on low confidence."], ["불필요한 검색으로 비용·지연만 늘리는 것", "Adding cost and latency with unnecessary retrieval"], ["정확한 식별자 조회", "Exact identifier lookup"], ["송장 번호, CVE, 오류 코드, 조항 번호", "Invoice numbers, CVEs, error codes, clause numbers"], ["메타데이터 필터 + BM25/sparse 우선", "Metadata filter + BM25/sparse first"], ["dense는 백업", "dense as backup"], ["식별자는 의미가 아니라 문자열이다. 벡터 유사도가 아니라 결정적 필터와 어휘 매칭이 답한다.", "An identifier is a string, not a meaning. Deterministic filters and lexical matching answer it — not vector similarity."], ["HyDE, multi-query, GraphRAG — 전부 이탈과 비용만 더한다", "HyDE, multi-query, GraphRAG — all add drift and cost only"], ["사실 조회", "Fact lookup"], ["사실 하나, 구절 하나", "One fact, one passage"], ["Advanced RAG: 하이브리드 + RRF", "Advanced RAG: hybrid + RRF"], ["리랭킹 50 → 5–10", "Rerank 50 → 5–10"], ["non-thinking, 인용 필수", "non-thinking, citations required"], ["기본 경로. 청크가 문서 정체성을 잃는 코퍼스면 Contextual Retrieval 또는 Late Chunking을 더한다.", "The default path. If chunks lose their document identity in your corpus, add Contextual Retrieval or Late Chunking."], ["근거 임계값 미달인데 답을 지어내는 것 — 거부한다", "Fabricating an answer when evidence falls below threshold — refuse instead"], ["종합", "Synthesis"], ["답이 여러 문서에 걸쳐 있음", "The answer spans several documents"], ["Advanced RAG, 큰 k + 리랭킹", "Advanced RAG, large k + reranking"], ["parent-document 반환", "parent-document return"], ["긴 문서·주제 종합이면 RAPTOR 요약을 더한다. 문서별 분해가 FP7(불완전)을 막는다.", "For long documents or topic synthesis, add RAPTOR summaries. Per-document decomposition prevents FP7 (incompleteness)."], ["작은 k로 일부 문서만 보고 전체인 것처럼 답하는 것", "Answering from a few documents at small k as if you had seen the whole"], ["다중 홉", "Multi-hop"], ["A → B → C (예: 기법 → 완화 → 탐지)", "A → B → C (e.g., technique → mitigation → detection)"], ["Agentic/Modular: 하위 질문으로 분해", "Agentic/Modular: decompose into sub-questions"], ["홉별 검색", "Retrieve per hop"], ["채점 → 재검색 (상한 3회)", "Grade → re-retrieve (cap: 3 rounds)"], ["thinking ON + 검증 게이트", "thinking ON + verification gate"], ["코퍼스가 그래프(ATT&CK, BIM/IFC)이거나 관계 자체가 답이면 GraphRAG를 더한다. 노드별 추적 로깅이 필수.", "If the corpus is a graph (ATT&CK, BIM/IFC) or the relationships themselves are the answer, add GraphRAG. Per-node trace logging is mandatory."], ["상한 없는 루프, 단일 패스로 억지 연결", "Uncapped loops; forcing connections in a single pass"], ["전역 · 센스메이킹", "Global · sense-making"], ["\"주요 테마는?\", \"전체 보고서에서 무엇이 바뀌었나?\"", "\"What are the main themes?\", \"What changed across the whole report?\""], ["GraphRAG (커뮤니티 요약, map-reduce)", "GraphRAG (community summaries, map-reduce)"], ["또는 RAPTOR (트리 요약)", "or RAPTOR (tree summaries)"], ["코퍼스가 200K 토큰 미만이면 Anthropic의 지적대로 긴 프롬프트에 그냥 넣는 것이 답일 수 있다.", "If the corpus is under 200K tokens, simply putting it in a long prompt may be the answer, as Anthropic points out."], ["지점 조회용 벡터 RAG로 전역 질문에 답하려는 것", "Trying to answer global questions with point-lookup vector RAG"], ["요약", "Summarization"], ["문서 또는 문서 집합의 요약", "A summary of a document or a document set"], ["문서 집합 검색", "Retrieve the document set"], ["parent 청크", "parent chunks"], ["구조화 출력", "structured output"], ["청킹은 토큰 수가 아니라 섹션 단위로. 요약 대상 자체가 근거이므로 질의 확장은 불필요하다.", "Chunk by section, not by token count. The summarization target is itself the evidence, so query expansion is unnecessary."], ["HyDE — 요약할 문서가 이미 정해져 있다", "HyDE — the documents to summarize are already fixed"], ["Agentic / Corrective 루프 (CRAG·Self-RAG식)", "Agentic / Corrective loop (CRAG · Self-RAG style)"], ["(JSON/Markdown/HTML/DocTags), 구조 인식", "(JSON/Markdown/HTML/DocTags), a structure-aware"], ["document_id, chunk_id, page, bbox, section_path (H1>H2>H3), document_type, source, version/effective_date, language, tenant_id, acl[], entities (인물·조직·코드·ID), summary/context", "document_id, chunk_id, page, bbox, section_path (H1>H2>H3), document_type, source, version/effective_date, language, tenant_id, acl[], entities (people, organizations, code, IDs), summary/context"], ["[S1] 문서, p.X", "[S1] document, p.X"], ["크로스인코더 리랭커", "Cross-encoder reranker"], ["LandingAI ADE Classify 문서 —", "LandingAI ADE Classify docs —"], ["파싱 엔진 비교 (Docling/Marker/MinerU/Unstructured), 2026-08 —", "Document parsing engine comparison (Docling/Marker/MinerU/Unstructured), 2026-08 —"], ["BGE-M3 논문, arXiv:2402.03216 —", "BGE-M3 paper, arXiv:2402.03216 —"], ["LongLLMLingua (LlamaIndex 블로그) —", "LongLLMLingua (LlamaIndex blog) —"], ["RAGAS 실습 가이드 —", "RAGAS hands-on guide —"]];
+        var KO2EN = {}, EN2KO = {};
+        PAIRS.forEach(function (p) { KO2EN[p[0]] = p[1]; EN2KO[p[1]] = p[0]; });
+        var lang = "ko";
+        var applying = false;
+
+        function norm(s) { return s.replace(/\s+/g, " ").trim(); }
+
+        function translateRoot(root, map) {
+          if (!root) return;
+          var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+          var nodes = [], n;
+          while ((n = walker.nextNode())) nodes.push(n);
+          nodes.forEach(function (node) {
+            var parent = node.parentNode;
+            if (!parent || parent.nodeName === "SCRIPT" || parent.nodeName === "STYLE") return;
+            var raw = node.nodeValue, key = norm(raw);
+            if (!key) return;
+            var rep = map[key];
+            if (rep !== undefined && rep !== key) {
+              var lead = raw.match(/^\s*/)[0], trail = raw.match(/\s*$/)[0];
+              node.nodeValue = lead + rep + trail;
+            }
+          });
+          var els = root.querySelectorAll ? root.querySelectorAll("[data-label],[aria-label]") : [];
+          els.forEach(function (el) {
+            ["data-label", "aria-label"].forEach(function (a) {
+              var v = el.getAttribute(a);
+              if (v && map[v] !== undefined) el.setAttribute(a, map[v]);
+            });
+          });
+        }
+
+        var domainPanel = document.getElementById("domain-panel");
+        var queryPanel = document.getElementById("query-panel");
+
+        function refreshPanels() {
+          /* Panels re-render in Korean from their data; re-apply English if active. */
+          if (lang !== "en") return;
+          applying = true;
+          translateRoot(domainPanel, KO2EN);
+          translateRoot(queryPanel, KO2EN);
+          applying = false;
+        }
+        if (window.MutationObserver) {
+          var obs = new MutationObserver(function () { if (!applying) refreshPanels(); });
+          if (domainPanel) obs.observe(domainPanel, { childList: true, subtree: true });
+          if (queryPanel) obs.observe(queryPanel, { childList: true, subtree: true });
+        }
+
+        function setLang(next) {
+          if (next === lang) return;
+          lang = next;
+          var btnKo = document.getElementById("lang-btn-ko");
+          var btnEn = document.getElementById("lang-btn-en");
+          btnKo.setAttribute("aria-pressed", lang === "ko" ? "true" : "false");
+          btnEn.setAttribute("aria-pressed", lang === "en" ? "true" : "false");
+          document.documentElement.lang = lang === "ko" ? "ko" : "en";
+          if (lang === "en") {
+            translateRoot(document.body, KO2EN);
+            document.title = "RAG Design Optimization";
+          } else {
+            /* Re-render the interactive panels from their Korean source data first. */
+            var dp = document.querySelector('#domain-picker button[aria-pressed="true"]');
+            var qp = document.querySelector('#query-picker button[aria-pressed="true"]');
+            if (dp) dp.click();
+            if (qp) qp.click();
+            translateRoot(document.body, EN2KO);
+            document.title = "RAG 설계 최적화";
+          }
+        }
+
+        document.getElementById("lang-btn-ko").addEventListener("click", function () { setLang("ko"); });
+        document.getElementById("lang-btn-en").addEventListener("click", function () { setLang("en"); });
+      })();
+    </script>
+  </body>
+</html>
